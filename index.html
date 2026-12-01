@@ -399,6 +399,8 @@ body,input,select,textarea,button{font-variant-numeric:tabular-nums}   /* númer
 /* ---------- Confirmação de exclusão ---------- */
 .perigo{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
 .perigo b{color:#7f1d1d}
+.dx-passos{font-size:13px;color:var(--ink);margin:2px 0 -2px}
+.dx-ok{font-style:normal;color:var(--ok);font-weight:800;margin-left:4px}
 code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-weight:700;color:var(--ink);user-select:all}
 .btn.del{background:#dc2626;border-color:#dc2626;color:#fff}
 .btn.del:disabled{background:#f3a3a3;border-color:#f3a3a3}
@@ -516,7 +518,8 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
           <option value="respondido">Respondido</option>
         </select>
         <span class="sp"></span>
-        <button class="btn" id="btImport">Importar base</button>
+        <button class="btn" id="btImportBase">Importar base</button>
+        <button class="btn" id="btImport" title="Planilha com os CNPJs: cadastra só os novos e busca os dados na Receita">Carregar CNPJs</button>
         <button class="btn" id="btRelat" title="Relatório completo dos fornecedores da lista (respeita busca e filtro)">Imprimir relatório</button>
         <button class="btn" id="btExport">Exportar respostas</button>
         <button class="btn pri" id="btNovo">+ Fornecedor</button>
@@ -893,8 +896,12 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.11 · 11/11/2026 · Campo FCI do item mais largo (código de 36 caracteres aparece inteiro)
    3.12 · 11/11/2026 · Máscara ao digitar: o sistema coloca os pontos/traços de NCM (0000.00.00), CEST (00.000.00) e
                       FCI (8-4-4-4-12), na janela do item e na grade; CEST exibido com pontos; FCI ainda mais largo
+   3.13 · 01/12/2026 · "Carregar CNPJs" (no lugar de Importar base): planilha .xlsx/.csv ou colada só com CNPJ; cadastra só
+                      os novos, busca razão social/fantasia/e-mail/telefone na Receita; assinatura "Setor de Compras · Vilarejo"
+   3.14 · 01/12/2026 · "Importar base" de volta (ao lado de Carregar CNPJs); Excluir fornecedor com passos numerados, ✓ em
+                      cada campo, aviso do que falta; apaga itens e respostas antes do cadastro e mostra o erro do banco
    ============================================================ */
-const VERSAO = { num:'3.12', data:'11/11/2026' };
+const VERSAO = { num:'3.14', data:'01/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1155,7 +1162,7 @@ function render(){
         <button class="btn sm" data-a="ver" title="Ver respostas" ${f.aberto_em?'':'disabled'}>Ver</button>
         <button class="btn sm ghost" data-a="edit" title="Editar">✎</button>
       </div></td>
-    </tr>`).join('') : `<tr><td colspan="6"><div class="empty">${FORN.length?'Nenhum fornecedor encontrado no filtro.':'Nenhum fornecedor na base. Use “Importar base” ou “+ Fornecedor”.'}</div></td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="6"><div class="empty">${FORN.length?'Nenhum fornecedor encontrado no filtro.':'Nenhum fornecedor na base. Use “Importar base”, “Carregar CNPJs” ou “+ Fornecedor”.'}</div></td></tr>`;
   $('pgInfo').textContent = `${lista.length} fornecedor(es)`;
   $('pgNum').textContent = `${pagina+1} / ${paginas}`;
   $('pgPrev').disabled = pagina===0; $('pgNext').disabled = pagina>=paginas-1;
@@ -1214,7 +1221,7 @@ As informações serão usadas apenas para o cadastro de fornecedores e produtos
 Qualquer dúvida, é só responder este e-mail.
 
 Atenciosamente,
-Setor de Compras · Rede Vilarejo`;
+Setor de Compras · Vilarejo`;
 };
 /* copia o convite e registra o envio (vale para as duas partes, já que o link é o mesmo) */
 async function copiarConvite(f){
@@ -1358,28 +1365,40 @@ function excluirFornecedor(f){
     <div class="perigo">Esta ação <b>não pode ser desfeita</b>. Serão apagados de vez o cadastro de <b>${esc(f.razao_social)}</b>
       (CNPJ ${fmtCNPJ(f.cnpj)}), as respostas da fase 1${r?` e os <b>${r.toLocaleString('pt-BR')} item(ns)</b> da fase 2`:''}.
       O link enviado deixa de funcionar.</div>
-    <label class="f"><span>Digite o nome do fornecedor <code class="cf">${esc(nome)}</code> para confirmar</span>
-      <input class="inp" id="dxNome" autocomplete="off"></label>
-    <label class="f"><span>Para confirmar, digite <code class="cf">${esc(frase)}</code></span>
-      <input class="inp" id="dxFrase" autocomplete="off"></label>
-    <label class="f">Sua senha
+    <div class="dx-passos">Para liberar o botão, preencha os 3 campos abaixo <b>exatamente</b> como indicado:</div>
+    <label class="f"><span>1. Digite: <code class="cf">${esc(nome)}</code> <i class="dx-ok" id="dxOk1"></i></span>
+      <input class="inp" id="dxNome" autocomplete="off" placeholder="${esc(nome)}"></label>
+    <label class="f"><span>2. Digite: <code class="cf">${esc(frase)}</code> <i class="dx-ok" id="dxOk2"></i></span>
+      <input class="inp" id="dxFrase" autocomplete="off" placeholder="${esc(frase)}"></label>
+    <label class="f"><span>3. Digite a <b>sua senha</b> (a mesma do login no ELO Reforma) <i class="dx-ok" id="dxOk3"></i></span>
       <input class="inp" id="dxSenha" type="password" autocomplete="current-password"></label>
     <div class="msg" id="dxMsg"></div>`,
     [['Cancelar','',o=>o.remove()], ['Excluir fornecedor','del', confirmar]]);
   const bt = ov.querySelector('.ft .btn.del');
   const confere = () => {
-    bt.disabled = !(ov.querySelector('#dxNome').value.trim().toUpperCase()===nome
-      && ov.querySelector('#dxFrase').value.trim().toLowerCase()===frase.toLowerCase()
-      && ov.querySelector('#dxSenha').value.length>0);
+    const c1 = ov.querySelector('#dxNome').value.trim().toUpperCase()===nome;
+    const c2 = ov.querySelector('#dxFrase').value.trim().replace(/\s+/g,' ').toLowerCase()===frase.toLowerCase();
+    const c3 = ov.querySelector('#dxSenha').value.length>0;
+    [c1,c2,c3].forEach((ok,k) => { const el = ov.querySelector('#dxOk'+(k+1)); el.textContent = ok ? '✓' : ''; });
+    bt.disabled = !(c1 && c2 && c3);
+    if (!bt.disabled) aviso('dxMsg','Tudo certo. Clique em Excluir fornecedor.','ok');
+    else aviso('dxMsg', !c1 ? `Falta o passo 1: digite ${nome}` : !c2 ? `Falta o passo 2: digite ${frase}` : 'Falta o passo 3: digite sua senha');
   };
   ov.querySelectorAll('input').forEach(i => i.addEventListener('input', confere)); confere();
   ov.querySelector('#dxNome').focus();
   async function confirmar(o, b){
     b.disabled = true; aviso('dxMsg','Conferindo a senha…');
     const { error:e1 } = await sb.auth.signInWithPassword({ email:USER_EMAIL, password:o.querySelector('#dxSenha').value });
-    if (e1){ aviso('dxMsg','Senha incorreta.','erro'); o.querySelector('#dxSenha').value=''; return confere(); }
+    if (e1){ aviso('dxMsg','Senha incorreta. Use a mesma senha do login.','erro'); o.querySelector('#dxSenha').value=''; return; }
+    aviso('dxMsg','Excluindo…');
+    /* apaga primeiro o que depende do fornecedor (itens e respostas), depois o cadastro */
+    for (const t of ['itens_fase2','respostas_fase1']){
+      const { error } = await sb.from(t).delete().eq('fornecedor_id', f.id);
+      if (error){ console.warn('excluir', t, error); }
+    }
     const { data, error } = await sb.from('fornecedores').delete().eq('id', f.id).select('id');
-    if (error || !data || !data.length){ aviso('dxMsg', error ? 'Erro: '+error.message : 'Sem permissão para excluir (só administrador).','erro'); return confere(); }
+    if (error){ aviso('dxMsg', 'O banco não deixou excluir: ' + error.message, 'erro'); return confere(); }
+    if (!data || !data.length){ aviso('dxMsg', `Seu usuário (${USER_EMAIL}) não tem permissão de administrador para excluir.`, 'erro'); return confere(); }
     o.remove(); toast(`${f.razao_social} excluído.`); carregar();
   }
 }
@@ -1407,7 +1426,110 @@ const MAPA = { cnpj:'cnpj', razaosocial:'razao_social', razao:'razao_social', no
   contato:'contato', responsavel:'contato', vendedor:'contato', representante:'contato',
   email:'email', emails:'email', telefone:'telefone', fone:'telefone', celular:'telefone', whatsapp:'telefone', tel:'telefone' };
 
+/* ---------- Carregar CNPJs: planilha com a lista de fornecedores; entra só CNPJ novo, dados vêm da Receita ----------
+   Pode ser usada sempre que houver lista atualizada: o que já está na base não é alterado (não perde link, status nem contato). */
+/* consulta rápida para carga em lote: BrasilAPI; se falhar, CNPJ.ws (limite de ~3 consultas/min, por isso espaçada) */
+let _ultWs = 0;
+async function consultaCNPJLote(c){
+  const b = await getJSON(`https://brasilapi.com.br/api/cnpj/v1/${c}`, 9000);
+  if (b && b.razao_social) return { razao_social:b.razao_social, nome_fantasia:b.nome_fantasia||null, email:b.email||null,
+    telefone: dig(b.ddd_telefone_1 || b.ddd_telefone_2 || '') || null, situacao: b.descricao_situacao_cadastral || '' };
+  const espera = 21000 - (Date.now() - _ultWs); if (espera > 0) await new Promise(r => setTimeout(r, espera));
+  _ultWs = Date.now();
+  const d = await getJSON(`https://publica.cnpj.ws/cnpj/${c}`, 9000);
+  if (d && d.razao_social){ const e = d.estabelecimento||{};
+    return { razao_social:d.razao_social, nome_fantasia:e.nome_fantasia||null, email:e.email||null,
+      telefone: e.ddd1 && e.telefone1 ? dig(e.ddd1+e.telefone1) : null, situacao: e.situacao_cadastral || '' }; }
+  return null;
+}
+/* acha os CNPJs em qualquer planilha: pela coluna "CNPJ" do cabeçalho ou, sem cabeçalho, pela célula que for CNPJ válido */
+function cnpjsDaPlanilha(rows){
+  const cab = (rows[0]||[]).map(h => MAPA[norm(String(h))] || null);
+  const iC = cab.indexOf('cnpj'), iN = cab.indexOf('razao_social');
+  const out = [], vistos = new Set(); let inval = 0, rep = 0;
+  rows.slice(iC>=0 ? 1 : 0).forEach(r => {
+    let c = '';
+    if (iC>=0) c = dig(r[iC]);
+    else { const cel = r.find(x => { const d = dig(x); return d.length>=11 && d.length<=14 && cnpjValido(d.padStart(14,'0')); }); c = cel ? dig(cel) : ''; }
+    if (!c){ if (iC>=0) inval++; return; }
+    c = c.padStart(14,'0');
+    if (!cnpjValido(c)){ inval++; return; }
+    if (vistos.has(c)){ rep++; return; }
+    vistos.add(c); out.push({ cnpj:c, nome: iN>=0 ? String(r[iN]||'').trim() : '' });
+  });
+  return { lista: out, inval, rep };
+}
 $('btImport').onclick = () => {
+  let novos = [], parar = false;
+  const ov = modal('Carregar CNPJs de fornecedores', `
+    <p style="color:var(--muted);font-size:13px;line-height:1.55">Envie a planilha <b>(.xlsx ou .csv)</b> com os CNPJs dos fornecedores, ou cole a coluna copiada do Excel.
+      Só o <b>CNPJ</b> é necessário: o sistema busca na Receita a razão social, o nome fantasia, o e-mail e o telefone.<br>
+      Pode carregar a lista atualizada sempre que quiser: <b>só os CNPJs novos entram</b>. Quem já está na base continua como está (link, status e contato).
+      O endereço e a inscrição estadual vêm da Receita quando o fornecedor abre o link.</p>
+    <input type="file" class="inp" id="iArq" accept=".xlsx,.csv,.txt">
+    <textarea class="inp" id="iTxt" rows="4" placeholder="…ou cole aqui os CNPJs (um por linha)"></textarea>
+    <div class="msg" id="iMsg"></div>
+    <div id="iRes" style="font-size:12.5px;line-height:1.6"></div>`,
+    [['Fechar','',o=>{ parar = true; o.remove(); }], ['Cadastrar novos','pri', cadastrar]]);
+  const btOk = [...ov.querySelectorAll('button')].find(x => x.textContent==='Cadastrar novos');
+  const n = x => x.toLocaleString('pt-BR');
+  const analisar = rows => {
+    novos = []; ov.querySelector('#iRes').innerHTML = '';
+    const { lista, inval, rep } = cnpjsDaPlanilha(rows);
+    if (!lista.length) return aviso('iMsg', 'Nenhum CNPJ válido encontrado.', 'erro');
+    const base = new Set(FORN.map(f => f.cnpj));
+    novos = lista.filter(x => !base.has(x.cnpj));
+    const ja = lista.length - novos.length;
+    aviso('iMsg', `${n(lista.length)} CNPJ(s) na planilha · ${n(novos.length)} novo(s) · ${n(ja)} já na base${inval?` · ${n(inval)} inválido(s)`:''}${rep?` · ${n(rep)} repetido(s)`:''}`, novos.length ? 'ok' : 'erro');
+    if (!novos.length) aviso('iMsg', `${n(lista.length)} CNPJ(s) na planilha e todos já estão na base. Nada novo para cadastrar.`, 'ok');
+    btOk.textContent = novos.length ? `Cadastrar ${n(novos.length)} novo(s)` : 'Cadastrar novos';
+  };
+  ov.querySelector('#iArq').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    ov.querySelector('#iTxt').value = ''; aviso('iMsg', 'Lendo a planilha…');
+    try {
+      if (/\.xlsx$/i.test(file.name)) return analisar(await xlsxParaLinhas(file));
+      const buf = await file.arrayBuffer(); let txt = new TextDecoder('utf-8').decode(buf);
+      if (txt.includes('�')) txt = new TextDecoder('windows-1252').decode(buf);
+      analisar(parseCSV(txt));
+    } catch(err){ aviso('iMsg', 'Não consegui ler o arquivo: ' + err.message, 'erro'); }
+  };
+  ov.querySelector('#iTxt').oninput = e => analisar(parseCSV(e.target.value));
+  async function cadastrar(o, b){
+    if (!novos.length) return aviso('iMsg', 'Nenhum CNPJ novo para cadastrar.', 'erro');
+    b.disabled = true; parar = false;
+    const fila = novos.slice(), feitos = [], falhas = [], inativos = []; let pos = 0, gravados = 0;
+    const gravar = async lote => {
+      if (!lote.length) return true;
+      const { error } = await sb.from('fornecedores').upsert(lote, { onConflict:'cnpj', ignoreDuplicates:true });
+      if (error){ aviso('iMsg', 'Erro ao gravar: ' + error.message, 'erro'); return false; }
+      gravados += lote.length; return true;
+    };
+    let pend = [], erroGrav = false;
+    const trab = async () => { while (!parar && !erroGrav && pos < fila.length){
+      const x = fila[pos++]; const r = await consultaCNPJLote(x.cnpj);
+      if (r || x.nome){
+        if (r && r.situacao && !/ativa/i.test(r.situacao)) inativos.push(`${fmtCNPJ(x.cnpj)} (${r.situacao})`);
+        pend.push({ cnpj:x.cnpj, razao_social:(r && r.razao_social) || x.nome, nome_fantasia:r?r.nome_fantasia:null, email:r?r.email:null, telefone:r?r.telefone:null });
+        feitos.push(x.cnpj);
+      } else falhas.push(x);
+      if (pend.length >= 20){ const l = pend; pend = []; if (!await gravar(l)) erroGrav = true; }
+      aviso('iMsg', `Buscando na Receita e cadastrando… ${n(feitos.length + falhas.length)} de ${n(fila.length)}`);
+    } };
+    await Promise.all([trab(), trab(), trab()]);
+    if (!erroGrav && pend.length) await gravar(pend);
+    novos = falhas; b.disabled = false;
+    b.textContent = falhas.length ? `Tentar de novo (${n(falhas.length)})` : 'Cadastrar novos';
+    aviso('iMsg', `${parar?'Interrompido. ':''}${n(gravados)} fornecedor(es) cadastrado(s)${falhas.length?` · ${n(falhas.length)} não encontrado(s) na Receita`:''}.`, gravados ? 'ok' : 'erro');
+    ov.querySelector('#iRes').innerHTML =
+      (falhas.length ? `<b>Não encontrados</b> (tente de novo mais tarde ou cadastre em “+ Fornecedor”):<br>${falhas.map(x => fmtCNPJ(x.cnpj)).join(' · ')}<br>` : '') +
+      (inativos.length ? `<b style="color:#b45309">Situação na Receita diferente de ativa</b> (cadastrados, confira):<br>${inativos.map(esc).join(' · ')}` : '');
+    if (gravados){ toast(`${n(gravados)} fornecedor(es) cadastrado(s).`); carregar(); }
+  }
+};
+
+/* ---------- Importar base (como era antes; mantido) ---------- */
+$('btImportBase').onclick = () => {
   let linhas = [];
   const ov = modal('Importar base de fornecedores', `
     <p style="color:var(--muted);font-size:13px;line-height:1.5">Envie um arquivo <b>.csv</b> ou cole as linhas copiadas do Excel, com o cabeçalho na primeira linha.<br>

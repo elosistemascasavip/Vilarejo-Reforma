@@ -128,8 +128,14 @@ h1{font-size:23px;font-weight:800;letter-spacing:-.02em;margin:0}
 .tools select.inp{max-width:190px}
 .tools .sp{flex:1}
 .tbl-card{flex:1;min-height:0;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--card-shadow);display:flex;flex-direction:column;overflow:hidden;background:#fff}
-#tblWrap,#tbl2Wrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
-#tblWrap thead th,#tbl2Wrap thead th{position:sticky;top:0;z-index:2}   /* lista contínua: cabeçalho fixo */
+/* listas de fornecedores contínuas: a página inteira rola e o cabeçalho da tabela fica preso no topo */
+main:has(#pg1:not(.hide)),main:has(#pg2:not(.hide)){overflow-y:auto;overflow-x:hidden}
+#pg1,#pg2{flex:none;min-height:auto}
+#pg1 .tbl-card,#pg2 .tbl-card{flex:none;overflow:visible}
+#tblWrap,#tbl2Wrap{flex:none;overflow:visible}
+#tblWrap thead th,#tbl2Wrap thead th{position:sticky;top:-20px;z-index:2}
+#tblWrap thead th:first-child,#tbl2Wrap thead th:first-child{border-top-left-radius:var(--r)}
+#tblWrap thead th:last-child,#tbl2Wrap thead th:last-child{border-top-right-radius:var(--r)}
 #pgPrev,#pgNext,#pgNum,#p2Prev,#p2Next,#p2Num{display:none}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
 thead th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f7f9fc;text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-faint);font-weight:700;padding:0 12px;height:40px;border-bottom:1px solid var(--line)}
@@ -909,8 +915,10 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.15 · 01/12/2026 · Excluir fornecedor: navegador não preenche mais e-mail/senha salvos nos campos de confirmação
    3.16 · 01/12/2026 · Listas de fornecedores (Fase 1 e Itens/NCM) contínuas, com rolagem e cabeçalho fixo, sem páginas
    3.17 · 01/12/2026 · Assunto do convite: "Vilarejo · … · CNPJ 00.000.000/0000-00" (sem "Rede"; CNPJ diferencia filiais)
+   3.18 · 01/12/2026 · Listas de fornecedores: a página inteira rola (não mais uma caixa pequena); cabeçalho preso no topo
+   3.19 · 01/12/2026 · Convite copiado como e-mail formatado: o link já cola azul e clicável no Outlook/Gmail
    ============================================================ */
-const VERSAO = { num:'3.17', data:'01/12/2026' };
+const VERSAO = { num:'3.19', data:'01/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1233,15 +1241,23 @@ Atenciosamente,
 Setor de Compras · Vilarejo`;
 };
 /* copia o convite e registra o envio (vale para as duas partes, já que o link é o mesmo) */
+/* copia o convite como e-mail formatado (link azul e clicável ao colar no Outlook/Gmail) e também como texto simples */
+async function copiarEmail(txt){
+  const html = '<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">' +
+    esc(txt).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" style="color:#0563c1;text-decoration:underline">${u}</a>`).replace(/\n/g, '<br>') + '</div>';
+  if (window.ClipboardItem && navigator.clipboard.write){
+    await navigator.clipboard.write([ new ClipboardItem({ 'text/html': new Blob([html], { type:'text/html' }), 'text/plain': new Blob([txt], { type:'text/plain' }) }) ]);
+  } else await navigator.clipboard.writeText(txt);
+}
 async function copiarConvite(f){
   const txt = msgConvite(f);
   let copiou = true;
-  try{ await navigator.clipboard.writeText(txt); }catch{ copiou = false; }
+  try{ await copiarEmail(txt); }catch{ copiou = false; }
   const ov = modal('Convite por e-mail', `
     <p style="margin:0 0 10px;color:${copiou?'var(--green-ink)':'var(--ink-soft)'}">${copiou?'✓ Mensagem copiada. Cole no corpo do e-mail':'Copie a mensagem abaixo e cole no e-mail'}${f.email?' para <b>'+esc(f.email)+'</b>':''}.</p>
     <label class="f">Assunto<div style="display:flex;gap:8px"><input class="inp" id="cvAss" readonly value="${esc(assuntoConvite(f))}"><button class="btn sm" id="cvCopAss" type="button">Copiar assunto</button></div></label>
     <label class="f" style="margin-top:10px">Mensagem<textarea class="inp" rows="14" readonly onfocus="this.select()">${esc(txt)}</textarea></label>`,
-    [['Copiar mensagem','', async () => { try{ await navigator.clipboard.writeText(txt); toast('Mensagem copiada.'); }catch{ toast('Selecione o texto e copie com Ctrl+C.'); } }],
+    [['Copiar mensagem','', async () => { try{ await copiarEmail(txt); toast('Mensagem copiada.'); }catch{ toast('Selecione o texto e copie com Ctrl+C.'); } }],
      ['Fechar','pri',o=>o.remove()]], 'lg');
   ov.querySelector('#cvCopAss').onclick = async () => { try{ await navigator.clipboard.writeText(assuntoConvite(f)); toast('Assunto copiado.'); }catch{ ov.querySelector('#cvAss').select(); } };
   const agora = new Date().toISOString(), upd = { atualizado_em:agora };

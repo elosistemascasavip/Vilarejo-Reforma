@@ -121,10 +121,16 @@ h1{font-size:23px;font-weight:800;letter-spacing:-.02em;margin:0}
 /* ---------- Ferramentas e tabela ---------- */
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .tools .inp{max-width:300px}
+#pg1 .tools{flex-wrap:nowrap}
+#pg1 .tools #fBusca{flex:1 1 180px;min-width:150px;max-width:260px}
+#pg1 .tools #fStatus{flex:0 1 150px;min-width:120px}
+#pg1 .tools .btn{white-space:nowrap;padding-left:12px;padding-right:12px}
 .tools select.inp{max-width:190px}
 .tools .sp{flex:1}
 .tbl-card{flex:1;min-height:0;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--card-shadow);display:flex;flex-direction:column;overflow:hidden;background:#fff}
-#tblWrap,#tbl2Wrap{flex:1;min-height:0;overflow:hidden}
+#tblWrap,#tbl2Wrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+#tblWrap thead th,#tbl2Wrap thead th{position:sticky;top:0;z-index:2}   /* lista contínua: cabeçalho fixo */
+#pgPrev,#pgNext,#pgNum,#p2Prev,#p2Next,#p2Num{display:none}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
 thead th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f7f9fc;text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-faint);font-weight:700;padding:0 12px;height:40px;border-bottom:1px solid var(--line)}
 tbody td{height:var(--rowh);padding:0 12px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -508,7 +514,7 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
         </div>
       </div>
       <div class="tools">
-        <input class="inp" id="fBusca" type="search" placeholder="Buscar razão social, fantasia ou CNPJ">
+        <input class="inp" id="fBusca" type="search" placeholder="Buscar nome ou CNPJ" title="Busca por razão social, nome fantasia ou CNPJ">
         <select class="inp" id="fStatus">
           <option value="">Todos os status</option>
           <option value="pendente">Pendente</option>
@@ -900,8 +906,11 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       os novos, busca razão social/fantasia/e-mail/telefone na Receita; assinatura "Setor de Compras · Vilarejo"
    3.14 · 01/12/2026 · "Importar base" de volta (ao lado de Carregar CNPJs); Excluir fornecedor com passos numerados, ✓ em
                       cada campo, aviso do que falta; apaga itens e respostas antes do cadastro e mostra o erro do banco
+   3.15 · 01/12/2026 · Excluir fornecedor: navegador não preenche mais e-mail/senha salvos nos campos de confirmação
+   3.16 · 01/12/2026 · Listas de fornecedores (Fase 1 e Itens/NCM) contínuas, com rolagem e cabeçalho fixo, sem páginas
+   3.17 · 01/12/2026 · Assunto do convite: "Vilarejo · … · CNPJ 00.000.000/0000-00" (sem "Rede"; CNPJ diferencia filiais)
    ============================================================ */
-const VERSAO = { num:'3.14', data:'01/12/2026' };
+const VERSAO = { num:'3.17', data:'01/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1145,8 +1154,7 @@ function linhasQueCabem(wrapId){
 function calcPorPagina(){ porPagina = linhasQueCabem('tblWrap'); }
 
 function render(){
-  calcPorPagina();
-  const lista = filtrados();
+  const lista = filtrados(); porPagina = Math.max(1, lista.length); pagina = 0;   /* lista contínua: tudo de uma vez */
   const paginas = Math.max(1, Math.ceil(lista.length/porPagina));
   if (pagina >= paginas) pagina = paginas-1;
   const fatia = lista.slice(pagina*porPagina, (pagina+1)*porPagina);
@@ -1193,7 +1201,8 @@ document.querySelectorAll('.nav-item[data-pg]').forEach(n => n.onclick = () => {
 });
 
 const linkDe = f => `${location.origin}${location.pathname}?t=${f.token}`;
-const ASSUNTO_CONVITE = 'Rede Vilarejo · Atualização cadastral para a Reforma Tributária (IBS/CBS)';
+/* o CNPJ no assunto diferencia filiais com o mesmo nome */
+const assuntoConvite = f => `Vilarejo · Atualização cadastral para a Reforma Tributária (IBS/CBS) · CNPJ ${fmtCNPJ(f.cnpj)}`;
 /* convite único: o mesmo link abre a parte 1 (empresa) e a parte 2 (itens) */
 const msgConvite = f => {
   const nome = f.nome_fantasia || f.razao_social;
@@ -1230,11 +1239,11 @@ async function copiarConvite(f){
   try{ await navigator.clipboard.writeText(txt); }catch{ copiou = false; }
   const ov = modal('Convite por e-mail', `
     <p style="margin:0 0 10px;color:${copiou?'var(--green-ink)':'var(--ink-soft)'}">${copiou?'✓ Mensagem copiada. Cole no corpo do e-mail':'Copie a mensagem abaixo e cole no e-mail'}${f.email?' para <b>'+esc(f.email)+'</b>':''}.</p>
-    <label class="f">Assunto<div style="display:flex;gap:8px"><input class="inp" id="cvAss" readonly value="${esc(ASSUNTO_CONVITE)}"><button class="btn sm" id="cvCopAss" type="button">Copiar assunto</button></div></label>
+    <label class="f">Assunto<div style="display:flex;gap:8px"><input class="inp" id="cvAss" readonly value="${esc(assuntoConvite(f))}"><button class="btn sm" id="cvCopAss" type="button">Copiar assunto</button></div></label>
     <label class="f" style="margin-top:10px">Mensagem<textarea class="inp" rows="14" readonly onfocus="this.select()">${esc(txt)}</textarea></label>`,
     [['Copiar mensagem','', async () => { try{ await navigator.clipboard.writeText(txt); toast('Mensagem copiada.'); }catch{ toast('Selecione o texto e copie com Ctrl+C.'); } }],
      ['Fechar','pri',o=>o.remove()]], 'lg');
-  ov.querySelector('#cvCopAss').onclick = async () => { try{ await navigator.clipboard.writeText(ASSUNTO_CONVITE); toast('Assunto copiado.'); }catch{ ov.querySelector('#cvAss').select(); } };
+  ov.querySelector('#cvCopAss').onclick = async () => { try{ await navigator.clipboard.writeText(assuntoConvite(f)); toast('Assunto copiado.'); }catch{ ov.querySelector('#cvAss').select(); } };
   const agora = new Date().toISOString(), upd = { atualizado_em:agora };
   if (!f.link_enviado_em){ upd.link_enviado_em = agora; if (f.status==='pendente') upd.status = 'enviado'; }
   if (!f.fase2_link_enviado_em){ upd.fase2_link_enviado_em = agora; if (f.status_fase2==='pendente') upd.status_fase2 = 'enviado'; }
@@ -1367,11 +1376,11 @@ function excluirFornecedor(f){
       O link enviado deixa de funcionar.</div>
     <div class="dx-passos">Para liberar o botão, preencha os 3 campos abaixo <b>exatamente</b> como indicado:</div>
     <label class="f"><span>1. Digite: <code class="cf">${esc(nome)}</code> <i class="dx-ok" id="dxOk1"></i></span>
-      <input class="inp" id="dxNome" autocomplete="off" placeholder="${esc(nome)}"></label>
+      <input class="inp" id="dxNome" name="dx-conf-1" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="${esc(nome)}"></label>
     <label class="f"><span>2. Digite: <code class="cf">${esc(frase)}</code> <i class="dx-ok" id="dxOk2"></i></span>
-      <input class="inp" id="dxFrase" autocomplete="off" placeholder="${esc(frase)}"></label>
+      <input class="inp" id="dxFrase" name="dx-conf-2" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="${esc(frase)}"></label>
     <label class="f"><span>3. Digite a <b>sua senha</b> (a mesma do login no ELO Reforma) <i class="dx-ok" id="dxOk3"></i></span>
-      <input class="inp" id="dxSenha" type="password" autocomplete="current-password"></label>
+      <input class="inp" id="dxSenha" name="dx-conf-3" type="password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')"></label>
     <div class="msg" id="dxMsg"></div>`,
     [['Cancelar','',o=>o.remove()], ['Excluir fornecedor','del', confirmar]]);
   const bt = ov.querySelector('.ft .btn.del');
@@ -1384,7 +1393,8 @@ function excluirFornecedor(f){
     if (!bt.disabled) aviso('dxMsg','Tudo certo. Clique em Excluir fornecedor.','ok');
     else aviso('dxMsg', !c1 ? `Falta o passo 1: digite ${nome}` : !c2 ? `Falta o passo 2: digite ${frase}` : 'Falta o passo 3: digite sua senha');
   };
-  ov.querySelectorAll('input').forEach(i => i.addEventListener('input', confere)); confere();
+  ov.querySelectorAll('input').forEach(i => { i.value = ''; i.addEventListener('input', confere); }); confere();
+  setTimeout(() => ov.querySelectorAll('input').forEach(i => { if (document.activeElement!==i) i.value = ''; }), 300);
   ov.querySelector('#dxNome').focus();
   async function confirmar(o, b){
     b.disabled = true; aviso('dxMsg','Conferindo a senha…');
@@ -2020,8 +2030,7 @@ function filtrados2(){
 }
 function render2(){
   if ($('pg2').classList.contains('hide')) return;
-  const por = linhasQueCabem('tbl2Wrap');
-  const lista = filtrados2();
+  const lista = filtrados2(); const por = Math.max(1, lista.length); pagina2 = 0;   /* lista contínua */
   const paginas = Math.max(1, Math.ceil(lista.length/por));
   if (pagina2 >= paginas) pagina2 = paginas-1;
   const fatia = lista.slice(pagina2*por, (pagina2+1)*por);

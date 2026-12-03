@@ -42,7 +42,7 @@ button{cursor:pointer}
 .inp{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff;outline:none;font-size:13.5px}
 .inp:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(31,157,85,.12)}
 .inp[readonly]{background:var(--side);color:var(--ink-faint)}
-label.f{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+label.f,.f{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink-soft)}
 .grid{display:grid;gap:12px}
 .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}.g4{grid-template-columns:2fr 1fr 1fr 1fr}
 .span2{grid-column:span 2}.span3{grid-column:span 3}
@@ -738,10 +738,12 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
         <p class="hint">A Rede Vilarejo está se preparando para a Reforma Tributária (IBS e CBS). Preenchemos o que encontramos na Receita Federal. Confira e corrija o que for preciso.</p>
         <div class="grid g2">
           <label class="f">CNPJ<input class="inp" id="cnpj" readonly></label>
-          <label class="f">Inscrição estadual<input class="inp" id="inscricao_estadual" placeholder="Ou ISENTO"></label>
+          <div class="f">Inscrição estadual *<input class="inp" id="inscricao_estadual" placeholder="Digite a inscrição estadual">
+            <label class="chk" style="font-size:12px"><input type="checkbox" id="ie_isento">Isento de inscrição estadual</label></div>
           <label class="f">Razão social *<input class="inp" id="razao_social"></label>
           <label class="f">Nome fantasia<input class="inp" id="nome_fantasia"></label>
-          <label class="f span2">Atividade principal (CNAE)<input class="inp" id="cnae" placeholder="Ex.: 4744-0/05 · Comércio varejista de materiais de construção"></label>
+          <label class="f span2">Atividade principal (CNAE) *<input class="inp" id="cnae" list="cnaeLista" placeholder="Escolha na lista ou digite: 0000-0/00 · atividade">
+            <datalist id="cnaeLista"></datalist></label>
         </div>
         <div class="msg" id="msg_cnpj"></div>
       </div>
@@ -755,7 +757,7 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
           <label class="f span3">Logradouro *<input class="inp" id="logradouro"></label>
           <label class="f">Número *<input class="inp" id="numero"></label>
           <label class="f span3">Complemento<input class="inp" id="complemento"></label>
-          <label class="f span2">Bairro<input class="inp" id="bairro"></label>
+          <label class="f span2">Bairro *<input class="inp" id="bairro"></label>
           <label class="f">Cidade *<input class="inp" id="cidade"></label>
           <label class="f">UF *<input class="inp" id="uf" maxlength="2" style="text-transform:uppercase"></label>
         </div>
@@ -768,36 +770,36 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
         <p class="hint">Se tiver dúvida em alguma resposta, marque “Não sei”. Seu contador pode ajudar.</p>
         <div class="tcols">
           <div class="tcol">
-          <div class="q"><span>Regime tributário atual *</span>
+          <div class="q"><span>Regime tributário atual *<small>Selecione uma opção.</small></span>
             <div class="radios" data-name="regime_tributario">
               <label><input type="radio" name="regime_tributario" value="Simples Nacional">Simples Nacional</label>
               <label><input type="radio" name="regime_tributario" value="MEI">MEI</label>
               <label><input type="radio" name="regime_tributario" value="Lucro Presumido">Lucro Presumido</label>
               <label><input type="radio" name="regime_tributario" value="Lucro Real">Lucro Real</label>
             </div></div>
-          <div class="q hide" id="qSimples"><span>Pretende optar por recolher IBS/CBS pelo regime regular (fora do Simples)?<small>Quem é do Simples pode escolher pagar IBS/CBS por fora. Assim o cliente aproveita o crédito integral.</small></span>
+          <div class="q hide" id="qSimples"><span>Pretende optar por recolher IBS/CBS pelo regime regular (fora do Simples)? *<small>Selecione uma opção. Quem é do Simples pode escolher pagar IBS/CBS por fora. Assim o cliente aproveita o crédito integral.</small></span>
             <div class="radios">
               <label><input type="radio" name="simples_regime_regular" value="Sim">Sim</label>
               <label><input type="radio" name="simples_regime_regular" value="Não">Não</label>
               <label><input type="radio" name="simples_regime_regular" value="Ainda não decidiu">Ainda não decidimos</label>
             </div></div>
-          <div class="q"><span>Qual é o perfil da sua empresa? *<small>Marque todos que se aplicam.</small></span>
+          <div class="q"><span>Qual é o perfil da sua empresa? *<small>Marque uma ou mais opções — se a empresa for, por exemplo, fabricante e também importadora, marque as duas.</small></span>
             <div class="radios">
               <label><input type="checkbox" name="perfil" value="Fabricante">Fabricante</label>
               <label><input type="checkbox" name="perfil" value="Importador">Importador</label>
               <label><input type="checkbox" name="perfil" value="Distribuidor/Atacadista">Distribuidor</label>
               <label><input type="checkbox" name="perfil" value="Representante">Representante</label>
             </div></div>
-          <label class="f">Sistema (ERP) que emite as notas<input class="inp" id="erp" placeholder="Ex.: TOTVS, SAP, Bling…"></label>
+          <label class="f">Sistema (ERP) que emite as notas *<input class="inp" id="erp" placeholder="Ex.: TOTVS, SAP, Bling…"></label>
           </div>
           <div class="tcol">
-          <div class="q"><span>Algum produto que vocês vendem tem tratamento diferenciado de IBS/CBS?<small>Por exemplo: alíquota reduzida, isenção ou regime específico.</small></span>
+          <div class="q"><span>Algum produto que vocês vendem tem tratamento diferenciado de IBS/CBS? *<small>Selecione uma opção. Por exemplo: alíquota reduzida, isenção ou regime específico.</small></span>
             <div class="radios">
               <label><input type="radio" name="tratamento_diferenciado" value="Sim">Sim</label>
               <label><input type="radio" name="tratamento_diferenciado" value="Não">Não</label>
               <label><input type="radio" name="tratamento_diferenciado" value="Não sei">Não sei</label>
             </div></div>
-          <div class="q hide" id="qTratamentos"><span>Quais tratamentos diferenciados? *<small>Marque todos que se aplicam aos produtos que vocês vendem.</small></span>
+          <div class="q hide" id="qTratamentos"><span>Quais tratamentos diferenciados? *<small>Marque uma ou mais opções, conforme os produtos que vocês vendem.</small></span>
             <div class="radios">
               <label><input type="checkbox" name="tratamentos" value="Redução de 60%">Redução de 60%</label>
               <label><input type="checkbox" name="tratamentos" value="Redução de 30%">Redução de 30%</label>
@@ -807,7 +809,7 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
               <label><input type="checkbox" name="tratamentos" value="Outro">Outro</label>
             </div>
             <input class="inp hide" id="tratamentos_outro" maxlength="200" placeholder="Qual? Descreva o outro tratamento diferenciado *"></div>
-          <div class="q"><span>A nota fiscal (NF-e) de vocês já sai com os campos de IBS/CBS? *</span>
+          <div class="q"><span>A nota fiscal (NF-e) de vocês já sai com os campos de IBS/CBS? *<small>Selecione uma opção.</small></span>
             <div class="radios">
               <label><input type="radio" name="nfe_ibs_cbs" value="Sim">Sim, já emitimos</label>
               <label><input type="radio" name="nfe_ibs_cbs" value="Em adaptação">Em adaptação</label>
@@ -824,9 +826,9 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
         <p class="hint">Quem podemos procurar se houver dúvida sobre as respostas. Nome, e-mail e telefone serão usados só para falar sobre este cadastro, conforme a LGPD (Lei nº 13.709/2018).</p>
         <div class="grid g3">
           <label class="f span2">Nome *<input class="inp" id="responsavel_nome"></label>
-          <label class="f">Cargo<input class="inp" id="responsavel_cargo" placeholder="Ex.: Contador, Fiscal"></label>
+          <label class="f">Cargo *<input class="inp" id="responsavel_cargo" placeholder="Ex.: Contador, Fiscal"></label>
           <label class="f span2">E-mail *<input class="inp" id="responsavel_email" type="email"></label>
-          <label class="f">Telefone<input class="inp" id="responsavel_telefone" inputmode="tel"></label>
+          <label class="f">Telefone *<input class="inp" id="responsavel_telefone" inputmode="tel"></label>
           <label class="f span3">Observações<textarea class="inp" id="observacoes" rows="3"></textarea></label>
         </div>
       </div>
@@ -917,8 +919,15 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.17 · 01/12/2026 · Assunto do convite: "Vilarejo · … · CNPJ 00.000.000/0000-00" (sem "Rede"; CNPJ diferencia filiais)
    3.18 · 01/12/2026 · Listas de fornecedores: a página inteira rola (não mais uma caixa pequena); cabeçalho preso no topo
    3.19 · 01/12/2026 · Convite copiado como e-mail formatado: o link já cola azul e clicável no Outlook/Gmail
+   3.20 · 03/12/2026 · Perguntas de marcação múltipla dizem "Marque uma ou mais opções" (perfil e tratamentos) e as de
+                      escolha única "Selecione uma opção"; passam a ser obrigatórias a pergunta do tratamento diferenciado
+                      e, para quem é do Simples, o IBS/CBS pelo regime regular; botão Limpar desmarca as caixas em vez de
+                      apagar o valor delas (gravava perfil vazio)
+   3.21 · 03/12/2026 · Inscrição estadual obrigatória, com caixa "Isento" (grava ISENTO); CNAE obrigatório, com lista das
+                      atividades do próprio CNPJ (principal e secundárias, da Receita) para escolher ou digitar; passam a
+                      ser obrigatórios bairro, sistema (ERP), cargo e telefone do responsável
    ============================================================ */
-const VERSAO = { num:'3.19', data:'01/12/2026' };
+const VERSAO = { num:'3.21', data:'03/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -968,6 +977,8 @@ function cnpjValido(c){
 }
 
 /* ---------- APIs públicas: CNPJ e CEP ---------- */
+const fmtCnaeCod = v => String(v??'').replace(/\D/g,'').replace(/^(\d{4})(\d)(\d{2})$/,'$1-$2/$3');
+const umCnae = (cod, desc) => cod ? `${fmtCnaeCod(cod)} · ${desc||''}`.trim() : '';
 async function consultaCNPJ(cnpj){
   const c = dig(cnpj);
   /* BrasilAPI: rápida e completa, mas não traz a inscrição estadual */
@@ -975,6 +986,7 @@ async function consultaCNPJ(cnpj){
   const r1 = b && b.razao_social ? {
     razao_social:b.razao_social, nome_fantasia:b.nome_fantasia, inscricao_estadual:null,
     cnae: b.cnae_fiscal ? `${String(b.cnae_fiscal).replace(/^(\d{4})(\d)(\d{2})$/,'$1-$2/$3')} · ${b.cnae_fiscal_descricao||''}` : '',
+    cnaes: [ umCnae(b.cnae_fiscal, b.cnae_fiscal_descricao), ...(b.cnaes_secundarios||[]).map(x => umCnae(x&&x.codigo, x&&x.descricao)) ].filter(Boolean),
     regime: b.opcao_pelo_mei ? 'MEI' : b.opcao_pelo_simples ? 'Simples Nacional' : null,
     cep:b.cep, logradouro:[b.descricao_tipo_de_logradouro,b.logradouro].filter(Boolean).join(' '),
     numero:b.numero, complemento:b.complemento, bairro:b.bairro, cidade:b.municipio, uf:b.uf,
@@ -991,6 +1003,7 @@ async function consultaCNPJ(cnpj){
     r2 = {
       razao_social:d.razao_social, nome_fantasia:e.nome_fantasia, inscricao_estadual: ie ? ie.inscricao_estadual : null,
       cnae: ap.subclasse ? `${ap.subclasse} · ${ap.descricao||''}` : '',
+      cnaes: [ ap.subclasse ? `${ap.subclasse} · ${ap.descricao||''}` : '', ...((e.atividades_secundarias)||[]).map(x => x&&x.subclasse ? `${x.subclasse} · ${x.descricao||''}` : '') ].filter(Boolean),
       regime: d.simples && d.simples.mei==='Sim' ? 'MEI' : d.simples && d.simples.simples==='Sim' ? 'Simples Nacional' : null,
       cep:e.cep, logradouro:[e.tipo_logradouro,e.logradouro].filter(Boolean).join(' '),
       numero:e.numero, complemento:e.complemento, bairro:e.bairro,
@@ -1003,6 +1016,7 @@ async function consultaCNPJ(cnpj){
   if (r1) Object.entries(r1).forEach(([k,v]) => { if (v!=null && String(v).trim()!=='') out[k] = v; });
   if (r2 && r2.inscricao_estadual) out.inscricao_estadual = r2.inscricao_estadual;
   if (out.inscricao_estadual) out.inscricao_estadual = String(out.inscricao_estadual).trim();
+  out.cnaes = [...new Set([ ...((r1&&r1.cnaes)||[]), ...((r2&&r2.cnaes)||[]) ])];
   return out;
 }
 async function consultaCEP(cep){
@@ -2899,7 +2913,7 @@ const EXTRAS_MULTI = ['perfil','tratamentos'];   // várias opções marcadas ao
 
 function radio(n){ const r=document.querySelector(`input[name="${n}"]:checked`); return r?r.value:''; }
 function setRadio(n,v){ const r=document.querySelector(`input[name="${n}"][value="${CSS.escape(v||'')}"]`); if(r) r.checked=true; }
-function multi(n){ return [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x=>x.value); }
+function multi(n){ return [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x=>x.value).filter(v=>String(v).trim()!==''); }
 /* aceita lista ou valor único (respostas antigas, de antes da marcação múltipla) */
 function setMulti(n,v){ const lista = Array.isArray(v) ? v : (v ? [v] : []);
   document.querySelectorAll(`input[name="${n}"]`).forEach(x => x.checked = lista.includes(x.value)); }
@@ -2945,12 +2959,41 @@ async function iniciarFormulario(){
       ['logradouro','numero','complemento','bairro','cidade','uf'].forEach(k=>preencher(k, d[k], false));
       if (d.telefone) preencher('responsavel_telefone', fmtTel(d.telefone), false);
       if (d.regime) setRadio('regime_tributario', d.regime);
+      encherCnae(d.cnaes);
       aviso('msg_cnpj','Dados preenchidos pela Receita Federal. Confira e corrija se precisar.','ok');
     } else aviso('msg_cnpj','');
   }
-  toggleSimples(); toggleTratamentos(); irPara(0);
+  marcarIsento(); toggleSimples(); toggleTratamentos(); irPara(0);
   SNAP1 = JSON.stringify(coletar());
 }
+
+/* Inscrição estadual: ou digita, ou marca Isento (grava ISENTO) */
+function syncIsento(){
+  const on = $('ie_isento').checked, el = $('inscricao_estadual');
+  if (on){ el.value = 'ISENTO'; el.readOnly = true; }
+  else { el.readOnly = false; if (el.value.trim().toUpperCase()==='ISENTO') el.value = ''; }
+}
+function marcarIsento(){ $('ie_isento').checked = $('inscricao_estadual').value.trim().toUpperCase()==='ISENTO'; syncIsento(); }
+$('ie_isento').addEventListener('change', syncIsento);
+
+/* CNAE: lista para escolher (atividades do próprio CNPJ, vindas da Receita) ou digitar.
+   CNAE_COMUNS = os que já apareceram na base de fornecedores; acrescente outros conforme precisar. */
+const CNAE_COMUNS = [
+  '4744-0/05 · Comércio varejista de materiais de construção em geral',
+  '4679-6/99 · Comércio atacadista de materiais de construção em geral',
+  '2223-4/00 · Fabricação de tubos e acessórios de material plástico para uso na construção',
+  '2813-5/00 · Fabricação de válvulas, registros e dispositivos semelhantes, peças e acessórios',
+  '1629-3/01 · Fabricação de artefatos diversos de madeira, exceto móveis'
+];
+function encherCnae(lista){
+  const vistos = new Set(), opts = [];
+  [...(lista||[]), ...CNAE_COMUNS].forEach(t => {
+    const s = String(t||'').trim(), k = s.split('·')[0].trim();
+    if (s && !vistos.has(k)){ vistos.add(k); opts.push(`<option value="${esc(s)}"></option>`); }
+  });
+  $('cnaeLista').innerHTML = opts.join('');
+}
+encherCnae();
 
 function toggleSimples(){ $('qSimples').classList.toggle('hide', radio('regime_tributario')!=='Simples Nacional'); }
 document.querySelectorAll('input[name="regime_tributario"]').forEach(r=>r.addEventListener('change', toggleSimples));
@@ -2974,10 +3017,10 @@ $('cep').addEventListener('input', async e => {
 
 function validar(p){
   const d = coletar(), falta = [];
-  if (p===0 && !d.razao_social) falta.push('razão social');
-  if (p===1){ if(dig(d.cep).length!==8) falta.push('CEP'); if(!d.logradouro) falta.push('logradouro'); if(!d.numero) falta.push('número'); if(!d.cidade) falta.push('cidade'); if(!/^[A-Z]{2}$/.test(d.uf)) falta.push('UF'); }
-  if (p===2){ if(!d.regime_tributario) falta.push('regime tributário'); if(!(d.respostas.perfil||[]).length) falta.push('perfil da empresa'); if(d.respostas.tratamento_diferenciado==='Sim' && !(d.respostas.tratamentos||[]).length) falta.push('quais tratamentos diferenciados'); if((d.respostas.tratamentos||[]).includes('Outro') && !d.respostas.tratamentos_outro) falta.push('descrição do outro tratamento'); if(!d.respostas.nfe_ibs_cbs) falta.push('NF-e com IBS/CBS'); }
-  if (p===3){ if(!d.responsavel_nome) falta.push('responsável'); if(!/^\S+@\S+\.\S+$/.test(d.responsavel_email)) falta.push('e-mail do responsável'); }
+  if (p===0){ if(!d.razao_social) falta.push('razão social'); if(!d.inscricao_estadual) falta.push('inscrição estadual (ou marque Isento)'); if(!d.respostas.cnae) falta.push('atividade principal (CNAE)'); }
+  if (p===1){ if(dig(d.cep).length!==8) falta.push('CEP'); if(!d.logradouro) falta.push('logradouro'); if(!d.numero) falta.push('número'); if(!d.bairro) falta.push('bairro'); if(!d.cidade) falta.push('cidade'); if(!/^[A-Z]{2}$/.test(d.uf)) falta.push('UF'); }
+  if (p===2){ if(!d.regime_tributario) falta.push('regime tributário'); if(d.regime_tributario==='Simples Nacional' && !d.respostas.simples_regime_regular) falta.push('IBS/CBS pelo regime regular'); if(!d.respostas.tratamento_diferenciado) falta.push('se há produto com tratamento diferenciado'); if(!(d.respostas.perfil||[]).length) falta.push('perfil da empresa'); if(d.respostas.tratamento_diferenciado==='Sim' && !(d.respostas.tratamentos||[]).length) falta.push('quais tratamentos diferenciados'); if((d.respostas.tratamentos||[]).includes('Outro') && !d.respostas.tratamentos_outro) falta.push('descrição do outro tratamento'); if(!d.respostas.nfe_ibs_cbs) falta.push('NF-e com IBS/CBS'); if(!d.respostas.erp) falta.push('sistema (ERP)'); }
+  if (p===3){ if(!d.responsavel_nome) falta.push('responsável'); if(!d.respostas.responsavel_cargo) falta.push('cargo do responsável'); if(!/^\S+@\S+\.\S+$/.test(d.responsavel_email)) falta.push('e-mail do responsável'); if(dig(d.responsavel_telefone).length<10) falta.push('telefone do responsável'); }
   if (falta.length){ toast('Preencha: '+falta.join(', ')+'.'); return false; }
   return true;
 }
@@ -3003,10 +3046,11 @@ $('fVoltar').onclick = () => irPara(Math.max(0, passo-1));
 $('fLimpar').onclick = () => {
   if (!confirm('Limpar os campos desta etapa?')) return;
   const etapa = document.querySelector(`.fstep[data-p="${passo}"]`);
-  etapa.querySelectorAll('input:not([readonly]):not([type=radio]), textarea').forEach(el => el.value = '');
-  etapa.querySelectorAll('input[type=radio]').forEach(el => el.checked = false);
+  etapa.querySelectorAll('input:not([readonly]):not([type=radio]):not([type=checkbox]), textarea').forEach(el => el.value = '');
+  etapa.querySelectorAll('input[type=radio], input[type=checkbox]').forEach(el => el.checked = false);
+  const ieEl = etapa.querySelector('#inscricao_estadual'); if (ieEl){ ieEl.readOnly = false; ieEl.value = ''; }
   etapa.querySelectorAll('.msg').forEach(el => el.textContent = '');
-  toggleSimples(); toggleTratamentos();
+  marcarIsento(); toggleSimples(); toggleTratamentos();
   const primeiro = etapa.querySelector('input:not([readonly]):not([type=radio]), textarea'); if (primeiro) primeiro.focus();
 };
 $('fSalvar').onclick = async () => {

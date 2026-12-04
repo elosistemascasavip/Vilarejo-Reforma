@@ -328,22 +328,20 @@ tr.clic{cursor:pointer}
 #viGrade tr.pend td.c0{box-shadow:inset 3px 0 0 #d93025}
 #viGrade tr.pend td.fixa{background:#fff6f5}
 #viGrade td .pd{display:inline-grid;place-items:center;width:15px;height:15px;margin-right:5px;border-radius:50%;background:#d93025;color:#fff;font:800 10px/1 system-ui;vertical-align:-2px;cursor:help}
-.vi-pbar{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line);background:#fff;font-size:12.5px}
-.vi-pbar .lb{white-space:nowrap;font-weight:700;color:#7a4b00}
-.vi-pbar .tr{flex:1;height:12px;border-radius:999px;background:#eef1f5;overflow:hidden}
+.vi-pbar{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line);background:#fffaf3;font-size:12px;min-height:34px}
+.vi-pbar .lb{white-space:nowrap;font-weight:800;color:#c2410c}
+.vi-pbar .tr{flex:0 0 180px;height:8px;border-radius:999px;background:#eceff3;overflow:hidden}
 .vi-pbar .tr i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#d93025,#e8710a);transition:width .5s ease}
 .vi-pbar .nm{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink-soft)}
-.vi-pbar.zero .lb{color:#137038}.vi-pbar.zero .tr i{background:#1f9d55}
-.vi-alerta{display:none;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid #f3c9a3;background:#fff4e5;color:#7a4b00;font-size:12.5px;line-height:1.45}
-.vi-alerta.on{display:flex}
-.vi-alerta .ic{flex:0 0 auto;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e8710a;color:#fff;font-weight:800}
-.vi-alerta .tx{flex:1;min-width:0}
-.vi-alerta .cps{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
-.vi-alerta .cp{border:1px solid #f0c48c;background:#fff;color:#7a4b00;border-radius:999px;padding:2px 9px;font:600 11.5px system-ui;cursor:pointer}
-.vi-alerta .cp:hover,.vi-alerta .cp.on{background:#e8710a;border-color:#e8710a;color:#fff}
-.vi-alerta .ac{flex:0 0 auto;display:flex;gap:6px}
-.vi-alerta .ac button{border:1px solid #e8710a;background:#fff;color:#b45309;border-radius:8px;padding:4px 10px;font:700 12px system-ui;cursor:pointer;white-space:nowrap}
-.vi-alerta .ac button.on{background:#e8710a;color:#fff}
+.vi-pbar .cps{flex:1;min-width:0;display:flex;gap:4px;overflow:hidden;flex-wrap:nowrap}
+.vi-pbar .cp{flex:0 0 auto;border:1px solid #f0c48c;background:#fff;color:#7a4b00;border-radius:999px;padding:1px 8px;font:600 11px system-ui;cursor:pointer;white-space:nowrap}
+.vi-pbar .cp:hover,.vi-pbar .cp.on{background:#e8710a;border-color:#e8710a;color:#fff}
+.vi-pbar .bt{flex:0 0 auto;border:1px solid #e8710a;background:#fff;color:#b45309;border-radius:7px;padding:2px 9px;font:700 11.5px system-ui;cursor:pointer;white-space:nowrap}
+.vi-pbar .bt.on{background:#e8710a;color:#fff}
+.vi-pbar.zero{background:#f3faf5}.vi-pbar.zero .lb{color:#137038}.vi-pbar.zero .tr i{background:#1f9d55}
+/* a faixa de pendências substitui o card "Itens completos" e os contadores repetidos */
+#pg4 .prog{display:none}
+.f2cont > span:nth-child(-n+3){display:none}
 #viGrade td.falta{color:#d93025;font-weight:700}
 #viGrade td.falta i{color:#d93025;font-style:normal;font-weight:800;font-size:13px}
 #viGrade td em{color:#b8bdc6;font-style:normal;font-size:13px}
@@ -660,7 +658,6 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
       <style id="viCss"></style>
       <div class="vi-card">
         <div class="vi-pbar" id="viPbar"></div>
-        <div class="vi-alerta" id="viAlerta"></div>
         <div class="vi-filt" id="viFilt"></div>
         <div id="viWrap">
           <table id="viGrade">
@@ -964,8 +961,10 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       filtros e edição pelo adm; importação associa sozinha pelo CNPJ (da coluna ou do nome do arquivo;
                       filial fora da base vai para a matriz/mesma empresa); em "Carregar itens" de um fornecedor, CNPJ
                       diferente não exclui mais as linhas; CNPJ não encontrado pode ser associado à mão
+   3.28 · 04/12/2026 · Tela de itens enxuta: uma faixa só de pendências (barra + campos que faltam + "Só pendentes")
+                      no lugar do card "Itens completos", do alerta e dos contadores repetidos; grade ganha a altura
    ============================================================ */
-const VERSAO = { num:'3.27', data:'04/12/2026' };
+const VERSAO = { num:'3.28', data:'04/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2361,48 +2360,35 @@ document.addEventListener('mousedown', e => { const p = document.querySelector('
 $('viWrap').addEventListener('scroll', () => { const p = document.querySelector('.vi-pop'); if (p && $('viWrap').scrollLeft !== +(p.dataset.sl ?? $('viWrap').scrollLeft)) viPopFechar(); if (p) p.dataset.sl = $('viWrap').scrollLeft; });
 window.addEventListener('resize', viPopFechar);
 /* alerta de pendências acima da grade (painel e link do fornecedor) */
-/* barra de pendências: começa cheia com o que falta ao abrir e vai diminuindo até zerar */
+/* faixa única de pendências acima da grade: barra que diminui até zerar + campos que faltam (clicáveis) + "só pendentes" */
 let VI_BASE = null;
-function viBarraPend(){
+function viAlerta(){
   const el = $('viPbar'); if (!el) return;
-  const pendItens = VI_ITENS.filter(i => i._f && i._f.length).length;
-  const pendCampos = VI_ITENS.reduce((s,i) => s + ((i._f && i._f.length) || 0), 0);
-  if (VI_BASE===null || pendCampos > VI_BASE) VI_BASE = pendCampos;
-  const n = x => x.toLocaleString('pt-BR');
+  const forn = VI_MODO==='forn', n = x => x.toLocaleString('pt-BR');
   if (!VI_ITENS.length){ el.style.display='none'; return; }
   el.style.display='';
-  el.classList.toggle('zero', pendCampos===0);
-  const w = VI_BASE ? Math.round(pendCampos/VI_BASE*1000)/10 : 0;
-  el.innerHTML = pendCampos===0
-    ? `<span class="lb">✓ Nenhuma pendência</span><span class="tr"><i style="width:100%"></i></span><span class="nm">${n(VI_ITENS.length)} item(ns) completos</span>`
-    : `<span class="lb">Pendências</span><span class="tr"><i style="width:${w}%"></i></span>
-       <span class="nm"><b>${n(pendCampos)}</b> informação(ões) faltando em <b>${n(pendItens)}</b> de ${n(VI_ITENS.length)} item(ns)${VI_BASE>pendCampos?` · já resolvidas: ${n(VI_BASE-pendCampos)}`:''}</span>`;
-}
-function viAlerta(){
-  viBarraPend();
-  const el = $('viAlerta'); if (!el) return;
-  const forn = VI_MODO==='forn';
   const pend = VI_ITENS.filter(i => i._f && i._f.length);
-  if (!pend.length){ el.classList.remove('on'); el.innerHTML = ''; VI_PEND_CAMPO = ''; return; }
+  const pendCampos = pend.reduce((s,i) => s + i._f.length, 0);
+  if (VI_BASE===null || pendCampos > VI_BASE) VI_BASE = pendCampos;
+  el.classList.toggle('zero', !pendCampos);
+  if (!pendCampos){ VI_PEND_CAMPO = '';
+    el.innerHTML = `<span class="lb">✓ Nenhuma pendência</span><span class="tr"><i style="width:100%"></i></span><span class="nm">${n(VI_ITENS.length)} item(ns) completos</span>`; return; }
   const cont = {}; pend.forEach(i => i._f.forEach(c => cont[c] = (cont[c]||0)+1));
   const campos = Object.entries(cont).sort((a,b)=>b[1]-a[1]);
-  const soPend = (forn ? $('f2fSit').value==='falta' : $('viFiltro').value==='pend');
-  const n = x => x.toLocaleString('pt-BR');
-  el.innerHTML = `<span class="ic">!</span><div class="tx">
-      <b>${n(pend.length)} de ${n(VI_ITENS.length)} item(ns) com pendência de informação.</b>
-      ${forn ? 'Pode salvar e enviar assim mesmo; completem quando tiverem os dados.' : 'Os itens ficam salvos assim; o fornecedor completa depois pelo link.'}
-      Clique num campo para ver só os itens que estão sem ele:
-      <div class="cps">${campos.map(([c,q]) => `<button type="button" class="cp${VI_PEND_CAMPO===c?' on':''}" data-c="${esc(c)}">${esc(c)} · ${n(q)} un</button>`).join('')}</div></div>
-    <div class="ac"><button type="button" data-a="pend" class="${soPend?'on':''}">${soPend?'Mostrar todos':'Mostrar só pendentes'}</button>
-      ${VI_PEND_CAMPO?'<button type="button" data-a="limpa">× Limpar campo</button>':''}</div>`;
-  el.classList.add('on');
+  const soPend = forn ? $('f2fSit').value==='falta' : $('viFiltro').value==='pend';
+  const w = VI_BASE ? Math.round(pendCampos/VI_BASE*1000)/10 : 0;
+  el.innerHTML = `<span class="lb" title="Começa cheia e diminui até zerar conforme as informações são completadas">! Pendências</span>
+    <span class="tr"><i style="width:${w}%"></i></span>
+    <span class="nm"><b>${n(pend.length)}</b>/${n(VI_ITENS.length)} itens · ${n(pendCampos)} dado(s)${VI_BASE>pendCampos?` · <span style="color:#137038">${n(VI_BASE-pendCampos)} resolvido(s)</span>`:''}</span>
+    <span class="cps">${campos.map(([c,q]) => `<button type="button" class="cp${VI_PEND_CAMPO===c?' on':''}" data-c="${esc(c)}" title="Mostrar só os itens sem ${esc(c)}">${esc(c)} ${n(q)}</button>`).join('')}</span>
+    <button type="button" class="bt${soPend||VI_PEND_CAMPO?' on':''}" data-a="${soPend||VI_PEND_CAMPO?'limpa':'pend'}">${soPend||VI_PEND_CAMPO?'× Mostrar todos':'Só pendentes'}</button>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('#viAlerta button'); if (!b) return;
+  const b = e.target.closest('#viPbar button'); if (!b) return;
   const forn = VI_MODO==='forn', sel = $(forn?'f2fSit':'viFiltro'), valPend = forn?'falta':'pend';
   if (b.dataset.c){ VI_PEND_CAMPO = VI_PEND_CAMPO===b.dataset.c ? '' : b.dataset.c; }
   else if (b.dataset.a==='pend'){ sel.value = sel.value===valPend ? '' : valPend; }
-  else if (b.dataset.a==='limpa'){ VI_PEND_CAMPO = ''; }
+  else if (b.dataset.a==='limpa'){ VI_PEND_CAMPO = ''; sel.value = ''; }
   forn ? renderF2() : renderVI();
 });
 function renderVI(){

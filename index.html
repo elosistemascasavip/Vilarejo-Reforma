@@ -605,6 +605,7 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
           <option value="respondido">Enviado</option>
         </select>
         <span class="sp"></span>
+        <button class="btn" id="bt2Todos" title="Todos os itens carregados, de todos os fornecedores, numa lista contínua para conferir e editar">Ver todos os itens</button>
         <button class="btn pri" id="bt2Export" title="Planilha padrão em branco (Elo_Formulario_Reforma), sem itens">Exportar planilha</button>
       </div>
       <div class="tbl-card">
@@ -959,8 +960,12 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       formatada como % no Excel e valor com "%" já contam como percentual; a importação avisa o que converteu
    3.26 · 04/12/2026 · Barra de pendências acima da grade (começa cheia e diminui até zerar conforme os dados são
                       completados); Cód. Interno vazio não mostra mais traço (não é pendência: é preenchido pela Vilarejo)
+   3.27 · 04/12/2026 · "Ver todos os itens" (Fase 2): todos os fornecedores numa lista contínua, com coluna Fornecedor,
+                      filtros e edição pelo adm; importação associa sozinha pelo CNPJ (da coluna ou do nome do arquivo;
+                      filial fora da base vai para a matriz/mesma empresa); em "Carregar itens" de um fornecedor, CNPJ
+                      diferente não exclui mais as linhas; CNPJ não encontrado pode ser associado à mão
    ============================================================ */
-const VERSAO = { num:'3.26', data:'04/12/2026' };
+const VERSAO = { num:'3.27', data:'04/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2190,8 +2195,14 @@ const VI_BLOCOS = [
   { t:'Embalagem Master', cor:'#cfe4ff', cols:[['qtd_caixa','Qtd. Caixa',1,82],['ean14','EAN14',0,130]] },
 
 ];
-const VI_COLS = VI_BLOCOS.flatMap(b => b.cols.map(c => ({ k:c[0], rot:c[1], obrig:!!c[2], w:c[3], ro:c[4]==='ro', cor:b.cor })));
-const VI_FIXAS = 3;   // Cód. Interno, Cód. Fábrica e Descrição ficam presas à esquerda
+/* modo "todos os itens": ganha a coluna Fornecedor presa à esquerda */
+let VI_TODOS = false, VI_BLOCOS_AT = VI_BLOCOS, VI_COLS = [], VI_FIXAS = 3;   // Cód. Interno, Cód. Fábrica e Descrição presas à esquerda
+function viColunas(){
+  VI_BLOCOS_AT = VI_TODOS ? [{ ...VI_BLOCOS[0], cols:[['_forn','Fornecedor',0,230,'ro'], ...VI_BLOCOS[0].cols] }, ...VI_BLOCOS.slice(1)] : VI_BLOCOS;
+  VI_COLS = VI_BLOCOS_AT.flatMap(b => b.cols.map(c => ({ k:c[0], rot:c[1], obrig:!!c[2], w:c[3], ro:c[4]==='ro', cor:b.cor })));
+  VI_FIXAS = VI_TODOS ? 4 : 3;
+}
+viColunas();
 const VI_DIG = { ncm:8, cest:7, ean:0, ean14:14, cst_icms:2, cst:3, cclasstrib:6, cst_is:3, cclasstrib_is:6 };
 
 function viTexto(i, k){
@@ -2230,15 +2241,17 @@ function viCabecalho(){
   viAjustarLarguras();
   let esq = 0; const pos = VI_COLS.map((c,j) => { const p = esq; if (j<VI_FIXAS) esq += c.w; return p; });
   $('viWrap').style.scrollPaddingLeft = esq + 'px';   // encaixe começa logo depois das colunas fixas
-  const g = VI_BLOCOS.map(b => `<th colspan="${b.cols.length}" style="background:${b.cor}${b.fixo?';left:0;z-index:6;box-shadow:inset -2px 0 0 #c9ccd3':''}">${esc(b.t)}</th>`).join('');
+  const g = VI_BLOCOS_AT.map(b => `<th colspan="${b.cols.length}" style="background:${b.cor}${b.fixo?';left:0;z-index:6;box-shadow:inset -2px 0 0 #c9ccd3':''}">${esc(b.t)}</th>`).join('');
   const h = VI_COLS.map((c,j) => `<th class="c${j}${j<VI_FIXAS?' fixa':''}" style="background:${c.cor};${j<VI_FIXAS?`left:${pos[j]}px;`:''}">${esc(c.rot)}${c.obrig?'<b>*</b>':''}<button type="button" class="vi-fb${VI_FILTROS[c.k]?' on':''}" data-j="${j}" title="Filtrar ${esc(c.rot)}">▼</button></th>`).join('');
-  const css = VI_COLS.map((c,j) => `#viGrade .c${j}{width:${c.w}px;min-width:${c.w}px;max-width:${c.w}px${j<VI_FIXAS?`;position:sticky;left:${pos[j]}px;z-index:2`:''}}`).join('');
+  const css = VI_COLS.map((c,j) => `#viGrade .c${j}{width:${c.w}px;min-width:${c.w}px;max-width:${c.w}px${j<VI_FIXAS?`;position:sticky;left:${pos[j]}px;z-index:2`:''}}`).join('')
+    + `#viGrade td.c2{box-shadow:none}#viGrade td.c${VI_FIXAS-1}{box-shadow:inset -2px 0 0 #d6d9df}`;
   $('viCss').textContent = css;
   $('viHead').innerHTML = `<tr class="g">${g}</tr><tr class="h">${h}</tr>`;
   viBarraFiltros();
 }
 
 async function abrirItensForn(f){
+  VI_TODOS = false; viColunas();
   VI_MODO = 'painel'; VI_FORN = f; VI_SEL = null; VI_FILTROS = {}; VI_PEND_CAMPO = ''; VI_BASE = null; viPopFechar(); viFecharEditor(false); $('viBusca').value = ''; $('viFiltro').value = '';
   $('viCrumb').textContent = f.razao_social; $('viTit').textContent = f.razao_social;
   $('viSub').textContent = `${fmtCNPJ(f.cnpj)} · clique na célula para editar; em vermelho, o que falta`;
@@ -2576,10 +2589,31 @@ document.addEventListener('paste', e => {
 
 $('viBusca').addEventListener('input', renderVI);
 $('viFiltro').addEventListener('change', renderVI);
+/* todos os itens carregados, de todos os fornecedores, numa lista contínua — o adm edita direto na grade */
+async function abrirItensTodos(){
+  VI_TODOS = true; viColunas();
+  VI_MODO = 'painel'; VI_FORN = null; VI_SEL = null; VI_FILTROS = {}; VI_PEND_CAMPO = ''; VI_BASE = null;
+  viPopFechar(); viFecharEditor(false); $('viBusca').value = ''; $('viFiltro').value = '';
+  $('viCrumb').textContent = 'Todos os itens'; $('viTit').textContent = 'Todos os itens carregados';
+  $('viSub').textContent = 'todos os fornecedores numa lista só · clique na célula para editar; ▼ em Fornecedor filtra por fornecedor';
+  PGATIVA = '4'; ['1','2','3','4'].forEach(n => $('pg'+n).classList.toggle('hide', n!=='4'));
+  document.querySelectorAll('.nav-item[data-pg]').forEach(x => x.classList.toggle('active', x.dataset.pg==='2'));
+  viCabecalho();
+  $('viBody').innerHTML = `<tr><td colspan="${VI_COLS.length}"><div class="empty">Carregando itens…</div></td></tr>`;
+  const itens = await todosItens(null); if (!itens) return;
+  const nome = {}; FORN.forEach(f => nome[f.id] = f);
+  VI_ITENS = itens.map(i => { const f = nome[i.fornecedor_id];
+      return { ...i, _forn: f ? `${f.razao_social} · ${fmtCNPJ(f.cnpj)}` : '(fornecedor excluído)', _cnpj: f?.cnpj, _razao: f?.razao_social, _f: faltasItem(i) }; })
+    .sort((a,b) => String(a._forn).localeCompare(String(b._forn)) || (b._f.length>0)-(a._f.length>0) || String(a.descricao||'').localeCompare(String(b.descricao||'')));
+  resumoVI(); renderVI();
+}
+$('bt2Todos').onclick = abrirItensTodos;
 const voltarItens = () => { viFecharEditor(true); document.querySelector('.nav-item[data-pg="2"]').click(); };
 $('viVoltar').onclick = voltarItens;
 $('viCrumbVolta').onclick = e => { e.preventDefault(); voltarItens(); };
-$('viBaixar').onclick = () => { if (!VI_FORN) return;
+$('viBaixar').onclick = () => {
+  if (VI_TODOS) return exportarXlsx(VI_ITENS, true, `${NOME_PLANILHA}_todos`);
+  if (!VI_FORN) return;
   exportarXlsx(VI_ITENS.map(i => ({ ...i, _cnpj:VI_FORN.cnpj, _razao:VI_FORN.razao_social })), true, `${NOME_PLANILHA}_${VI_FORN.cnpj}`); };
 
 /* busca paginada (o banco devolve no máximo 1000 linhas por vez) */
@@ -2689,17 +2723,22 @@ function abrirImportacao(fixo){
   function resolverForn(r){
     if (fixo){   // tudo para o fornecedor escolhido, menos linhas que claramente são de outro
       return i => {
-        if (r.temCnpj && !vazio(i._cnpj)) return dig(i._cnpj).padStart(14,'0')===fixo.cnpj ? fixo.id : null;
+        if (r.temCnpj && !vazio(i._cnpj)) return fixo.id;   // CNPJ diferente (filial etc.) não impede: o adm escolheu o fornecedor
         if (r.temNome && !vazio(i._fornome)) return aceitos.has(i._fornome) ? fixo.id : null;
         return fixo.id;
       };
     }
     const escolhido = ov.querySelector('#i2Forn').value;
     const porCnpj = {}; FORN.forEach(f => porCnpj[f.cnpj] = f.id);
+    /* CNPJ de filial que não está na base: usa o da mesma empresa (8 primeiros dígitos), de preferência a matriz (0001) */
+    const porRaiz = {}; [...FORN].sort((a,b) => (b.cnpj.slice(8,12)==='0001') - (a.cnpj.slice(8,12)==='0001')).forEach(f => { const k = f.cnpj.slice(0,8); if (!porRaiz[k]) porRaiz[k] = f.id; });
     const buscaNome = montarBuscaForn();
     const cacheNome = {};
     return i => {
-      if (r.temCnpj && !vazio(i._cnpj)){ const id = porCnpj[dig(i._cnpj).padStart(14,'0')]; if (id) return id; }
+      if (r.temCnpj && !vazio(i._cnpj)){ const c = dig(i._cnpj).padStart(14,'0');
+        if (porCnpj[c]) return porCnpj[c];
+        if (manual[fmtCNPJ(c)] !== undefined) return manual[fmtCNPJ(c)] || null;
+        if (porRaiz[c.slice(0,8)]) return porRaiz[c.slice(0,8)]; }
       if (r.temNome && !vazio(i._fornome)){
         const n = i._fornome;
         if (manual[n] !== undefined) return manual[n] || null;   // "" = ignorar
@@ -2750,7 +2789,8 @@ function abrirImportacao(fixo){
     const okForn = new Set(), semForn = {}; let ok = 0;
     r.itens.forEach(i => { const id = fornDe(i); if (id){ ok++; okForn.add(id); } else { const n = i._fornome || (i._cnpj?fmtCNPJ(dig(i._cnpj)):'(sem fornecedor)'); semForn[n] = (semForn[n]||0)+1; } });
     const faltam = Object.entries(semForn).sort((a,b)=>b[1]-a[1]);
-    aviso('i2Msg', `${ok.toLocaleString('pt-BR')} item(ns) de ${okForn.size} fornecedor(es) prontos para importar` +
+    aviso('i2Msg', (r.cnpjDoArquivo ? `CNPJ ${fmtCNPJ(r.cnpjDoArquivo)} lido do nome do arquivo. ` : '') + `${ok.toLocaleString('pt-BR')} item(ns) de ${okForn.size} fornecedor(es) prontos para importar` +
+      (okForn.size ? ' → ' + [...okForn].slice(0,3).map(id => FORN.find(f => f.id===id)?.razao_social).join(', ') + (okForn.size>3?'…':'') : '') +
       (faltam.length ? ` · ${faltam.reduce((s,x)=>s+x[1],0).toLocaleString('pt-BR')} item(ns) de ${faltam.length} fornecedor(es) não encontrados na base (escolha abaixo ou deixe ignorado).` : '.') +
       (r.erp ? ' Planilha do ERP reconhecida: IPI, Peso, Grupo Tributação, Taxa Efetiva, Dif.ICMS e Custo não são importados.' : '') + txtConvertidos(r), ok?'ok':'erro');
     $('i2Res').innerHTML = !faltam.length ? '' : `
@@ -2758,7 +2798,7 @@ function abrirImportacao(fixo){
       <div style="max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:9px">
         <table style="width:100%;font-size:12.5px">${faltam.map(([n,q]) => `<tr>
           <td style="padding:6px 10px">${esc(n)} <span style="color:var(--muted)">· ${q.toLocaleString('pt-BR')} item(ns)</span></td>
-          <td style="padding:4px 8px;width:46%">${r.temNome && !n.startsWith('(') ? `<select class="inp" data-nome="${esc(n)}" style="padding:5px 8px"><option value="">Ignorar estes itens</option>${opcoesForn}</select>` : '<span style="color:var(--muted)">cadastre o fornecedor na base</span>'}</td></tr>`).join('')}
+          <td style="padding:4px 8px;width:46%">${!n.startsWith('(') ? `<select class="inp" data-nome="${esc(n)}" style="padding:5px 8px"><option value="">Ignorar estes itens</option>${opcoesForn}</select>` : '<span style="color:var(--muted)">cadastre o fornecedor na base</span>'}</td></tr>`).join('')}
         </table></div>`;
     $('i2Res').querySelectorAll('select[data-nome]').forEach(sel => sel.onchange = () => {
       if (sel.value) manual[sel.dataset.nome] = sel.value; else delete manual[sel.dataset.nome];
@@ -2768,6 +2808,10 @@ function abrirImportacao(fixo){
   ov.querySelector('#i2Arq').onchange = async e => { const f = e.target.files[0]; if (!f) return;
     aviso('i2Msg','Lendo a planilha…');
     try{ lidos = lerPlanilhaItens(await lerArquivo(f)); }catch(er){ lidos = { erro:'Não consegui ler o arquivo: '+er.message }; }
+    if (lidos && !lidos.erro && !lidos.temCnpj){
+      const m = f.name.replace(/[.\/-]/g,'').match(/\d{14}/);
+      if (m){ lidos.itens.forEach(i => i._cnpj = m[0]); lidos.temCnpj = true; lidos.cnpjDoArquivo = m[0]; }
+    }
     if (lidos.erp) lidos = { erro:'Esta é a planilha do ERP. Passe os dados para a planilha padrão do sistema (botão Baixar planilha padrão) e carregue ela.' };
     if (!lidos.erro) nomesPlan = prepararAceitos(lidos);
     analisar(); };

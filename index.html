@@ -327,6 +327,7 @@ tr.clic{cursor:pointer}
 #viGrade td.c2{box-shadow:inset -2px 0 0 #d6d9df}
 #viGrade tr.pend td.c0{box-shadow:inset 3px 0 0 #d93025}
 #viGrade tr.pend td.fixa{background:#fff6f5}
+#viGrade tr.pend td.fixa.cod_interno_col{background:#fafbfc}
 #viGrade td .pd{display:inline-grid;place-items:center;width:15px;height:15px;margin-right:5px;border-radius:50%;background:#d93025;color:#fff;font:800 10px/1 system-ui;vertical-align:-2px;cursor:help}
 .vi-pbar{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line);background:#fffaf3;font-size:12px;min-height:34px}
 .vi-pbar .lb{white-space:nowrap;font-weight:800;color:#c2410c}
@@ -612,10 +613,10 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
             <thead><tr>
               <th class="col-cnpj" style="width:176px">CNPJ</th>
               <th>Razão social</th>
-              <th style="width:92px;text-align:right">Itens (un)</th>
-              <th style="width:128px;text-align:right">Completos (un)</th>
+              <th style="width:190px">Lista de itens</th>
+              <th style="width:150px;text-align:right">Completos (un)</th>
               <th style="width:130px">Status</th>
-              <th style="width:252px">Ações</th>
+              <th style="width:150px">Ações</th>
             </tr></thead>
             <tbody id="t2Body"></tbody>
           </table>
@@ -963,8 +964,12 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       diferente não exclui mais as linhas; CNPJ não encontrado pode ser associado à mão
    3.28 · 04/12/2026 · Tela de itens enxuta: uma faixa só de pendências (barra + campos que faltam + "Só pendentes")
                       no lugar do card "Itens completos", do alerta e dos contadores repetidos; grade ganha a altura
+   3.29 · 04/12/2026 · "!" de pendência sai do Cód. Interno e vai para o Cód. Fábrica (Cód. Interno nunca é pendência);
+                      Fase 2: coluna Itens mostra "Pendente" (sem itens) ou "Lista" (abre a grade); sai o botão Baixar
+                      modelo/itens da linha (modelo = Exportar planilha; itens = Baixar itens dentro da lista)
+   3.30 · 04/12/2026 · Coluna "Lista de itens": botão "Ver lista" quando há itens; "Sem itens cadastrados" quando não há
    ============================================================ */
-const VERSAO = { num:'3.28', data:'04/12/2026' };
+const VERSAO = { num:'3.30', data:'04/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2142,14 +2147,15 @@ function render2(){
     <tr data-id="${f.id}" title="Clique para ver os itens e o que falta">
       <td class="col-cnpj mono">${fmtCNPJ(f.cnpj)}</td>
       <td title="${esc(f.razao_social)}"><b style="font-weight:600">${esc(f.razao_social)}</b>${f.nome_fantasia?`<span style="color:var(--muted)"> · ${esc(f.nome_fantasia)}</span>`:''}</td>
-      <td class="mono" style="text-align:right">${r.itens.toLocaleString('pt-BR')}</td>
+      <td>${r.itens ? `<button class="btn sm pri" data-a="lista2" title="Abrir a lista de itens deste fornecedor para conferir e editar">Ver lista · ${r.itens.toLocaleString('pt-BR')} un</button>`
+                    : '<span style="color:var(--muted);font-size:12.5px" title="O fornecedor ainda não subiu itens e a Vilarejo não carregou nenhum">Sem itens cadastrados</span>'}</td>
       <td class="mono" style="text-align:right">${r.completos.toLocaleString('pt-BR')}</td>
       ${f.status_fase2==='respondido' && r.completos < r.itens
         ? celStatus('pendencia', 'Enviado c/ pendências', f.fase2_aberto_em, f.fase2_ultimo_acesso_em, f.fase2_acessos)
         : celStatus(f.status_fase2, STATUS2[f.status_fase2], f.fase2_aberto_em, f.fase2_ultimo_acesso_em, f.fase2_acessos)}
       <td><div class="acts">
         ${btCopiar('convite2', !!f.fase2_link_enviado_em || f.status_fase2!=='pendente', f.fase2_link_enviado_em)}
-        <button class="btn sm" data-a="baixar2" title="${r.itens?'Planilha com os itens deste fornecedor':'Planilha em branco para enviar ao fornecedor'}">${r.itens?'Baixar itens':'Baixar modelo'}</button>
+
       </div></td>
     </tr>`; }).join('') : `<tr><td colspan="6"><div class="empty">${FORN.length?'Nenhum fornecedor encontrado no filtro.':'Nenhum fornecedor na base.'}</div></td></tr>`;
   $('p2Info').textContent = `${lista.length} fornecedor(es)`;
@@ -2168,6 +2174,7 @@ $('t2Body').addEventListener('click', async e => {
   if (!b){ const tr = e.target.closest('tr[data-id]'); const f = tr && FORN.find(x => x.id===tr.dataset.id); if (f) abrirItensForn(f); return; }
   const f = FORN.find(x => x.id === b.closest('tr').dataset.id); if(!f) return;
   if (b.dataset.a==='convite2') copiarConvite(f);   // mesmo convite e mesmo link da fase 1
+  if (b.dataset.a==='lista2') return abrirItensForn(f);
   if (b.dataset.a==='baixar2'){
     const itens = await todosItens(f.id);
     if (!itens) return;
@@ -2220,11 +2227,12 @@ const VI_CENTRO = ['origem','cst_icms','cst','cst_is','qtd_caract'];
 function viCelula(i, c, r, j, ch){
   const falta = ch.has(c.k), v = viTexto(i, c.k), vaz = vazio(v);
   const tipo = VI_COD.includes(c.k) ? 'cod' : VI_CENTRO.includes(c.k) ? 'ctr' : NUM_ITEM.includes(c.k) ? 'num' : '';
-  const cls = ['c'+j, tipo, vaz?'vaz':'', c.ro?'ro':'', falta?'falta':'', j<VI_FIXAS?'fixa':''].filter(Boolean).join(' ');
+  const cls = ['c'+j, tipo, vaz?'vaz':'', c.ro?'ro':'', falta?'falta':'', j<VI_FIXAS?'fixa':'', c.k==='cod_interno'?'cod_interno_col':''].filter(Boolean).join(' ');
   /* vazio: "-" vermelho se obrigatório, "-" cinza se opcional */
   let conteudo = vaz ? (falta ? '<i>-</i>' : c.k==='cod_interno' ? '' : '<em>-</em>') : esc(String(v));
-  if (j===0 && i._f && i._f.length) conteudo = `<span class="pd" title="${esc('Pendente: '+i._f.join(', '))}">!</span>` + conteudo;
-  return `<td class="${cls}" data-r="${r}" data-j="${j}" title="${esc(j===0 && i._f && i._f.length ? 'Pendente: '+i._f.join(', ') : String(v))}">${conteudo}</td>`;
+  const marca = c.k==='cod_fabrica' && i._f && i._f.length;   // "!" no Cód. Fábrica; Cód. Interno nunca é pendência
+  if (marca) conteudo = `<span class="pd" title="${esc('Pendente: '+i._f.join(', '))}">!</span>` + conteudo;
+  return `<td class="${cls}" data-r="${r}" data-j="${j}" title="${esc(marca ? 'Pendente: '+i._f.join(', ') : String(v))}">${conteudo}</td>`;
 }
 function viLinha(i, r){
   const ch = chavesFaltando(i);

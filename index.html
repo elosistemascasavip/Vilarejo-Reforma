@@ -616,7 +616,6 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
               <th style="width:190px">Lista de itens</th>
               <th style="width:150px;text-align:right">Completos (un)</th>
               <th style="width:130px">Status</th>
-              <th style="width:150px">Ações</th>
             </tr></thead>
             <tbody id="t2Body"></tbody>
           </table>
@@ -968,8 +967,9 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       Fase 2: coluna Itens mostra "Pendente" (sem itens) ou "Lista" (abre a grade); sai o botão Baixar
                       modelo/itens da linha (modelo = Exportar planilha; itens = Baixar itens dentro da lista)
    3.30 · 04/12/2026 · Coluna "Lista de itens": botão "Ver lista" quando há itens; "Sem itens cadastrados" quando não há
+   3.31 · 04/12/2026 · Fase 2 sem a coluna Ações (copiar convite fica só na Fase 1: o link é o mesmo)
    ============================================================ */
-const VERSAO = { num:'3.30', data:'04/12/2026' };
+const VERSAO = { num:'3.31', data:'04/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2153,11 +2153,8 @@ function render2(){
       ${f.status_fase2==='respondido' && r.completos < r.itens
         ? celStatus('pendencia', 'Enviado c/ pendências', f.fase2_aberto_em, f.fase2_ultimo_acesso_em, f.fase2_acessos)
         : celStatus(f.status_fase2, STATUS2[f.status_fase2], f.fase2_aberto_em, f.fase2_ultimo_acesso_em, f.fase2_acessos)}
-      <td><div class="acts">
-        ${btCopiar('convite2', !!f.fase2_link_enviado_em || f.status_fase2!=='pendente', f.fase2_link_enviado_em)}
 
-      </div></td>
-    </tr>`; }).join('') : `<tr><td colspan="6"><div class="empty">${FORN.length?'Nenhum fornecedor encontrado no filtro.':'Nenhum fornecedor na base.'}</div></td></tr>`;
+    </tr>`; }).join('') : `<tr><td colspan="5"><div class="empty">${FORN.length?'Nenhum fornecedor encontrado no filtro.':'Nenhum fornecedor na base.'}</div></td></tr>`;
   $('p2Info').textContent = `${lista.length} fornecedor(es)`;
   $('p2Num').textContent = `${pagina2+1} / ${paginas}`;
   $('p2Prev').disabled = pagina2===0; $('p2Next').disabled = pagina2>=paginas-1;

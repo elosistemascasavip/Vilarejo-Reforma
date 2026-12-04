@@ -328,7 +328,16 @@ tr.clic{cursor:pointer}
 #viGrade tr.pend td.c0{box-shadow:inset 3px 0 0 #d93025}
 #viGrade tr.pend td.fixa{background:#fff6f5}
 #viGrade tr.pend td.fixa.cod_interno_col{background:#fafbfc}
-#viGrade td.pdc{padding:0;text-align:center;cursor:help}
+#viGrade td.pdc{padding:0;text-align:center;cursor:pointer}
+.vi-pdpop{position:fixed;z-index:200;width:290px;background:#fff;border:1px solid #f0c48c;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.22);font-size:12.5px;overflow:hidden}
+.vi-pdpop .hd{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#fff4e5;color:#7a4b00;font-weight:700}
+.vi-pdpop .hd .ic{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#d93025;color:#fff;font-size:11px}
+.vi-pdpop .hd .x{margin-left:auto;border:0;background:none;font-size:18px;line-height:1;color:#7a4b00;cursor:pointer}
+.vi-pdpop .it{padding:6px 12px 2px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vi-pdpop ul{list-style:none;margin:0;padding:6px 8px 10px}
+.vi-pdpop li button{width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:7px;font:600 12.5px system-ui;color:#b42318;cursor:pointer;display:flex;justify-content:space-between}
+.vi-pdpop li button:hover{background:#fff1f0}
+.vi-pdpop li button span{color:var(--muted);font-weight:500}
 #viGrade th.pdh{color:#d93025;font-weight:800;padding:0;text-align:center}
 #viGrade tr.pend td.pdc{background:#fff6f5}
 #viGrade td .pd{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#d93025;color:#fff;font:800 10px/1 system-ui;vertical-align:-2px;cursor:help}
@@ -972,8 +981,9 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.30 · 04/12/2026 · Coluna "Lista de itens": botão "Ver lista" quando há itens; "Sem itens cadastrados" quando não há
    3.31 · 04/12/2026 · Fase 2 sem a coluna Ações (copiar convite fica só na Fase 1: o link é o mesmo)
    3.32 · 04/12/2026 · "!" de pendência numa coluna própria à esquerda (mouse em cima mostra o que falta); peso com 3 casas
+   3.33 · 04/12/2026 · Clique no "!" abre uma caixa com o que falta preencher; clicar no campo leva direto à célula
    ============================================================ */
-const VERSAO = { num:'3.32', data:'04/12/2026' };
+const VERSAO = { num:'3.33', data:'04/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2535,7 +2545,29 @@ function viAgendarSalvarForn(){
 window.addEventListener('beforeunload', e => { if (VI_MODO==='forn' && viTimerForn && $('f2Salvo').textContent!=='✓ Salvo'){ e.preventDefault(); e.returnValue=''; } });
 
 /* ---------- mouse, teclado e colar ---------- */
+/* clique no "!": caixa com o que falta; clicar num campo leva à célula para preencher */
+function viFecharPend(){ document.querySelectorAll('.vi-pdpop').forEach(x => x.remove()); }
+function viAbrirPend(td){
+  viFecharPend();
+  const r = +td.dataset.r, i = VI_LISTA[r]; if (!i || !i._f || !i._f.length) return;
+  const chaveDe = rot => (REGRAS_ITEM.find(x => x[1]===rot) || [])[0];
+  const pop = document.createElement('div'); pop.className = 'vi-pdpop';
+  pop.innerHTML = `<div class="hd"><span class="ic">!</span>Falta preencher (${i._f.length})<button type="button" class="x" title="Fechar">×</button></div>
+    <div class="it" title="${esc(i.descricao||'')}">${esc(i.cod_fabrica||i.codigo||'')} · ${esc(i.descricao||'')}</div>
+    <ul>${i._f.map(rot => { const k = chaveDe(rot), j = VI_COLS.findIndex(c => c.k===k);
+      return `<li><button type="button" data-j="${j}">${esc(rot)}${j>=0?'<span>ir para o campo ›</span>':''}</button></li>`; }).join('')}</ul>`;
+  document.body.appendChild(pop);
+  const b = td.getBoundingClientRect(), h = pop.offsetHeight;
+  pop.style.left = Math.min(b.right + 6, innerWidth - 300) + 'px';
+  pop.style.top = Math.max(8, Math.min(b.top - 8, innerHeight - h - 8)) + 'px';
+  pop.querySelector('.x').onclick = viFecharPend;
+  pop.querySelectorAll('button[data-j]').forEach(bt => bt.onclick = () => { const j = +bt.dataset.j; viFecharPend(); if (j>=0) viSelecionar(r, j); });
+}
+document.addEventListener('mousedown', e => { if (!e.target.closest('.vi-pdpop') && !e.target.closest('td.pdc')) viFecharPend(); });
+document.addEventListener('keydown', e => { if (e.key==='Escape') viFecharPend(); });
+$('viWrap').addEventListener('scroll', viFecharPend);
 $('viBody').addEventListener('click', e => {
+  const pdc = e.target.closest('td.pdc'); if (pdc){ viAbrirPend(pdc); return; }
   const td = e.target.closest('td[data-j]'); if (!td || td.classList.contains('editando')) return;
   const r = +td.dataset.r, j = +td.dataset.j;
   if (VI_SEL && VI_SEL.r===r && VI_SEL.j===j) viAbrirEditor(r, j); else viSelecionar(r, j, false);

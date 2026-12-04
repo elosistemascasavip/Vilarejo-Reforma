@@ -328,7 +328,10 @@ tr.clic{cursor:pointer}
 #viGrade tr.pend td.c0{box-shadow:inset 3px 0 0 #d93025}
 #viGrade tr.pend td.fixa{background:#fff6f5}
 #viGrade tr.pend td.fixa.cod_interno_col{background:#fafbfc}
-#viGrade td .pd{display:inline-grid;place-items:center;width:15px;height:15px;margin-right:5px;border-radius:50%;background:#d93025;color:#fff;font:800 10px/1 system-ui;vertical-align:-2px;cursor:help}
+#viGrade td.pdc{padding:0;text-align:center;cursor:help}
+#viGrade th.pdh{color:#d93025;font-weight:800;padding:0;text-align:center}
+#viGrade tr.pend td.pdc{background:#fff6f5}
+#viGrade td .pd{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#d93025;color:#fff;font:800 10px/1 system-ui;vertical-align:-2px;cursor:help}
 .vi-pbar{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line);background:#fffaf3;font-size:12px;min-height:34px}
 .vi-pbar .lb{white-space:nowrap;font-weight:800;color:#c2410c}
 .vi-pbar .tr{flex:0 0 180px;height:8px;border-radius:999px;background:#eceff3;overflow:hidden}
@@ -968,8 +971,9 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       modelo/itens da linha (modelo = Exportar planilha; itens = Baixar itens dentro da lista)
    3.30 · 04/12/2026 · Coluna "Lista de itens": botão "Ver lista" quando há itens; "Sem itens cadastrados" quando não há
    3.31 · 04/12/2026 · Fase 2 sem a coluna Ações (copiar convite fica só na Fase 1: o link é o mesmo)
+   3.32 · 04/12/2026 · "!" de pendência numa coluna própria à esquerda (mouse em cima mostra o que falta); peso com 3 casas
    ============================================================ */
-const VERSAO = { num:'3.31', data:'04/12/2026' };
+const VERSAO = { num:'3.32', data:'04/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2071,6 +2075,7 @@ async function exportarXlsx(itens, comAdmin, nomeArquivo){
     const col = ws.getColumn(i+1);
     col.width = largura[k] || (k.startsWith('cod_')?7:10);
     if (TXT_ITEM.includes(k) || ['_cnpj','fci','cod_departamento','cod_secao','cod_categoria'].includes(k)) col.numFmt = '@';
+    else if (k==='peso') col.numFmt = '#,##0.000';
     else if (NUM_ITEM.includes(k)) col.numFmt = '#,##0.00##';
   });
   /* dados */
@@ -2201,9 +2206,9 @@ const VI_BLOCOS = [
 /* modo "todos os itens": ganha a coluna Fornecedor presa à esquerda */
 let VI_TODOS = false, VI_BLOCOS_AT = VI_BLOCOS, VI_COLS = [], VI_FIXAS = 3;   // Cód. Interno, Cód. Fábrica e Descrição presas à esquerda
 function viColunas(){
-  VI_BLOCOS_AT = VI_TODOS ? [{ ...VI_BLOCOS[0], cols:[['_forn','Fornecedor',0,230,'ro'], ...VI_BLOCOS[0].cols] }, ...VI_BLOCOS.slice(1)] : VI_BLOCOS;
+  VI_BLOCOS_AT = [{ ...VI_BLOCOS[0], cols:[['_pend','!',0,30,'ro'], ...(VI_TODOS ? [['_forn','Fornecedor',0,230,'ro']] : []), ...VI_BLOCOS[0].cols] }, ...VI_BLOCOS.slice(1)];
   VI_COLS = VI_BLOCOS_AT.flatMap(b => b.cols.map(c => ({ k:c[0], rot:c[1], obrig:!!c[2], w:c[3], ro:c[4]==='ro', cor:b.cor })));
-  VI_FIXAS = VI_TODOS ? 4 : 3;
+  VI_FIXAS = VI_TODOS ? 5 : 4;   // coluna "!" + (Fornecedor) + Cód. Interno, Cód. Fábrica, Descrição
 }
 viColunas();
 const VI_DIG = { ncm:8, cest:7, ean:0, ean14:14, cst_icms:2, cst:3, cclasstrib:6, cst_is:3, cclasstrib_is:6 };
@@ -2214,7 +2219,8 @@ function viTexto(i, k){
   if (k==='ncm') return fmtNCM(i.ncm);
   if (k==='cest') return fmtCEST(i.cest);
   if (k==='zfm') return i.zfm ? 'S' : 'N';
-  if (k==='qtd_caixa' || k==='peso') return numBR(i[k]);
+  if (k==='peso') return vazio(i.peso) ? '' : Number(i.peso).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});   // kg com 3 casas
+  if (k==='qtd_caixa') return numBR(i[k]);
   if (NUM_ITEM.includes(k)) return vazio(i[k]) ? '' : Number(i[k]).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4});   // alíquotas: 2 casas, vírgulas alinhadas
   return i[k] ?? '';
 }
@@ -2222,14 +2228,16 @@ function viTexto(i, k){
 const VI_COD = ['cod_interno','cod_fabrica','ncm','cest','ean','ean14','fci','cclasstrib','cclasstrib_is'];
 const VI_CENTRO = ['origem','cst_icms','cst','cst_is','qtd_caract'];
 function viCelula(i, c, r, j, ch){
+  if (c.k==='_pend'){
+    const p = i._f && i._f.length;
+    return `<td class="c${j} fixa ro pdc" data-r="${r}" data-j="${j}" ${p?`title="${esc('Falta preencher: '+i._f.join(', '))}"`:''}>${p?'<span class="pd">!</span>':''}</td>`;
+  }
   const falta = ch.has(c.k), v = viTexto(i, c.k), vaz = vazio(v);
   const tipo = VI_COD.includes(c.k) ? 'cod' : VI_CENTRO.includes(c.k) ? 'ctr' : NUM_ITEM.includes(c.k) ? 'num' : '';
   const cls = ['c'+j, tipo, vaz?'vaz':'', c.ro?'ro':'', falta?'falta':'', j<VI_FIXAS?'fixa':'', c.k==='cod_interno'?'cod_interno_col':''].filter(Boolean).join(' ');
   /* vazio: "-" vermelho se obrigatório, "-" cinza se opcional */
   let conteudo = vaz ? (falta ? '<i>-</i>' : c.k==='cod_interno' ? '' : '<em>-</em>') : esc(String(v));
-  const marca = c.k==='cod_fabrica' && i._f && i._f.length;   // "!" no Cód. Fábrica; Cód. Interno nunca é pendência
-  if (marca) conteudo = `<span class="pd" title="${esc('Pendente: '+i._f.join(', '))}">!</span>` + conteudo;
-  return `<td class="${cls}" data-r="${r}" data-j="${j}" title="${esc(marca ? 'Pendente: '+i._f.join(', ') : String(v))}">${conteudo}</td>`;
+  return `<td class="${cls}" data-r="${r}" data-j="${j}" title="${esc(String(v))}">${conteudo}</td>`;
 }
 function viLinha(i, r){
   const ch = chavesFaltando(i);
@@ -2239,14 +2247,16 @@ function viLinha(i, r){
 function viAjustarLarguras(){
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.font = `700 11px ${getComputedStyle(document.body).fontFamily}`;
-  VI_COLS.forEach(c => { c.w = Math.max(c.w0 ?? (c.w0 = c.w), Math.ceil(ctx.measureText(c.rot + (c.obrig?' *':'')).width) + 34); });
+  VI_COLS.forEach(c => { if (c.k==='_pend') return; c.w = Math.max(c.w0 ?? (c.w0 = c.w), Math.ceil(ctx.measureText(c.rot + (c.obrig?' *':'')).width) + 34); });
 }
 function viCabecalho(){
   viAjustarLarguras();
   let esq = 0; const pos = VI_COLS.map((c,j) => { const p = esq; if (j<VI_FIXAS) esq += c.w; return p; });
   $('viWrap').style.scrollPaddingLeft = esq + 'px';   // encaixe começa logo depois das colunas fixas
   const g = VI_BLOCOS_AT.map(b => `<th colspan="${b.cols.length}" style="background:${b.cor}${b.fixo?';left:0;z-index:6;box-shadow:inset -2px 0 0 #c9ccd3':''}">${esc(b.t)}</th>`).join('');
-  const h = VI_COLS.map((c,j) => `<th class="c${j}${j<VI_FIXAS?' fixa':''}" style="background:${c.cor};${j<VI_FIXAS?`left:${pos[j]}px;`:''}">${esc(c.rot)}${c.obrig?'<b>*</b>':''}<button type="button" class="vi-fb${VI_FILTROS[c.k]?' on':''}" data-j="${j}" title="Filtrar ${esc(c.rot)}">▼</button></th>`).join('');
+  const h = VI_COLS.map((c,j) => c.k==='_pend'
+    ? `<th class="c${j} fixa pdh" style="background:${c.cor};left:${pos[j]}px" title="Pendência: passe o mouse no ! da linha para ver o que falta">!</th>`
+    : `<th class="c${j}${j<VI_FIXAS?' fixa':''}" style="background:${c.cor};${j<VI_FIXAS?`left:${pos[j]}px;`:''}">${esc(c.rot)}${c.obrig?'<b>*</b>':''}<button type="button" class="vi-fb${VI_FILTROS[c.k]?' on':''}" data-j="${j}" title="Filtrar ${esc(c.rot)}">▼</button></th>`).join('');
   const css = VI_COLS.map((c,j) => `#viGrade .c${j}{width:${c.w}px;min-width:${c.w}px;max-width:${c.w}px${j<VI_FIXAS?`;position:sticky;left:${pos[j]}px;z-index:2`:''}}`).join('')
     + `#viGrade td.c2{box-shadow:none}#viGrade td.c${VI_FIXAS-1}{box-shadow:inset -2px 0 0 #d6d9df}`;
   $('viCss').textContent = css;

@@ -982,8 +982,9 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.31 · 04/12/2026 · Fase 2 sem a coluna Ações (copiar convite fica só na Fase 1: o link é o mesmo)
    3.32 · 04/12/2026 · "!" de pendência numa coluna própria à esquerda (mouse em cima mostra o que falta); peso com 3 casas
    3.33 · 04/12/2026 · Clique no "!" abre uma caixa com o que falta preencher; clicar no campo leva direto à célula
+   3.34 · 04/12/2026 · Percentuais exibidos com % na grade e na planilha baixada (0,05% · 11,20%)
    ============================================================ */
-const VERSAO = { num:'3.33', data:'04/12/2026' };
+const VERSAO = { num:'3.34', data:'04/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2086,6 +2087,7 @@ async function exportarXlsx(itens, comAdmin, nomeArquivo){
     col.width = largura[k] || (k.startsWith('cod_')?7:10);
     if (TXT_ITEM.includes(k) || ['_cnpj','fci','cod_departamento','cod_secao','cod_categoria'].includes(k)) col.numFmt = '@';
     else if (k==='peso') col.numFmt = '#,##0.000';
+    else if (COLS_PCT.includes(k)) col.numFmt = '#,##0.00##"%"';
     else if (NUM_ITEM.includes(k)) col.numFmt = '#,##0.00##';
   });
   /* dados */
@@ -2121,7 +2123,7 @@ async function xlsxParaLinhas(file){
     const row = []; for (let k = 1; k <= ws.columnCount; k++){
       const cel = ws.getCell(r, k), v = cel.value;
       const num = typeof v==='number' ? v : (v && typeof v==='object' && typeof v.result==='number' ? v.result : null);
-      if (num!==null && /%/.test(cel.numFmt||'')) row.push(String(Math.round(num*100*1e6)/1e6)+'%');
+      if (num!==null && /%/.test(String(cel.numFmt||'').replace(/"[^"]*"/g,''))) row.push(String(Math.round(num*100*1e6)/1e6)+'%');
       else row.push(txt(v).trim());
     }
     if (row.some(x => x!=='')) out.push(row);
@@ -2231,7 +2233,7 @@ function viTexto(i, k){
   if (k==='zfm') return i.zfm ? 'S' : 'N';
   if (k==='peso') return vazio(i.peso) ? '' : Number(i.peso).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});   // kg com 3 casas
   if (k==='qtd_caixa') return numBR(i[k]);
-  if (NUM_ITEM.includes(k)) return vazio(i[k]) ? '' : Number(i[k]).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4});   // alíquotas: 2 casas, vírgulas alinhadas
+  if (NUM_ITEM.includes(k)) return vazio(i[k]) ? '' : Number(i[k]).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4}) + (COLS_PCT.includes(k) ? '%' : '');   // alíquotas em %: 0,05% · 11,20%
   return i[k] ?? '';
 }
 /* alinhamento: códigos em fonte de largura fixa à esquerda, códigos curtos ao centro, números à direita */

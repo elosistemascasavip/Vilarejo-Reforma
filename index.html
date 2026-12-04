@@ -146,6 +146,7 @@ td.mono{font-variant-numeric:tabular-nums}
 .st-pendente{background:var(--side);color:var(--ink-faint)}
 .st-enviado{background:var(--blue-tint);color:var(--blue-ink)}
 .st-em_preenchimento{background:var(--amber-tint);color:var(--amber)}
+.st-pendencia{background:var(--amber-tint);color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
 .st-respondido{background:var(--green-tint);color:var(--green-ink)}
 .st-aberto{background:#ede9fe;color:#5b21b6}
 .visto{display:block;font-size:10.5px;color:var(--ink-faint);margin-top:1px;line-height:1.1}
@@ -325,6 +326,24 @@ tr.clic{cursor:pointer}
 #viGrade td.fixa{background:#fafbfc}
 #viGrade td.c2{box-shadow:inset -2px 0 0 #d6d9df}
 #viGrade tr.pend td.c0{box-shadow:inset 3px 0 0 #d93025}
+#viGrade tr.pend td.fixa{background:#fff6f5}
+#viGrade td .pd{display:inline-grid;place-items:center;width:15px;height:15px;margin-right:5px;border-radius:50%;background:#d93025;color:#fff;font:800 10px/1 system-ui;vertical-align:-2px;cursor:help}
+.vi-pbar{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--line);background:#fff;font-size:12.5px}
+.vi-pbar .lb{white-space:nowrap;font-weight:700;color:#7a4b00}
+.vi-pbar .tr{flex:1;height:12px;border-radius:999px;background:#eef1f5;overflow:hidden}
+.vi-pbar .tr i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#d93025,#e8710a);transition:width .5s ease}
+.vi-pbar .nm{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink-soft)}
+.vi-pbar.zero .lb{color:#137038}.vi-pbar.zero .tr i{background:#1f9d55}
+.vi-alerta{display:none;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid #f3c9a3;background:#fff4e5;color:#7a4b00;font-size:12.5px;line-height:1.45}
+.vi-alerta.on{display:flex}
+.vi-alerta .ic{flex:0 0 auto;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e8710a;color:#fff;font-weight:800}
+.vi-alerta .tx{flex:1;min-width:0}
+.vi-alerta .cps{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.vi-alerta .cp{border:1px solid #f0c48c;background:#fff;color:#7a4b00;border-radius:999px;padding:2px 9px;font:600 11.5px system-ui;cursor:pointer}
+.vi-alerta .cp:hover,.vi-alerta .cp.on{background:#e8710a;border-color:#e8710a;color:#fff}
+.vi-alerta .ac{flex:0 0 auto;display:flex;gap:6px}
+.vi-alerta .ac button{border:1px solid #e8710a;background:#fff;color:#b45309;border-radius:8px;padding:4px 10px;font:700 12px system-ui;cursor:pointer;white-space:nowrap}
+.vi-alerta .ac button.on{background:#e8710a;color:#fff}
 #viGrade td.falta{color:#d93025;font-weight:700}
 #viGrade td.falta i{color:#d93025;font-style:normal;font-weight:800;font-size:13px}
 #viGrade td em{color:#b8bdc6;font-style:normal;font-size:13px}
@@ -639,6 +658,8 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
       </div>
       <style id="viCss"></style>
       <div class="vi-card">
+        <div class="vi-pbar" id="viPbar"></div>
+        <div class="vi-alerta" id="viAlerta"></div>
         <div class="vi-filt" id="viFilt"></div>
         <div id="viWrap">
           <table id="viGrade">
@@ -689,7 +710,7 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
   <div class="f2card" id="f2Card">
     <div class="hd" style="padding-top:0">
       <h3 id="f2Tit">Itens que vocês fornecem à Rede Vilarejo</h3>
-      <p>Complete os dados de cada item (campos com * são obrigatórios; o que falta aparece com <b style="color:#d93025">-</b> vermelho).</p>
+      <p>Complete os dados de cada item (o que falta aparece com <b style="color:#d93025">-</b> vermelho). Para enviar, cada item precisa de <b>cód. fábrica, descrição e NCM</b>. O que vocês ainda não souberem pode ficar em branco: os itens vão como pendência e podem ser completados depois pelo mesmo link.</p>
     </div>
     <div class="tools">
       <input class="inp" id="f2fBusca" type="search" placeholder="Buscar código, descrição ou NCM">
@@ -702,7 +723,7 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
     <div class="f2cont"><span>Itens: <b id="f2cTot">0</b> un</span><span>Completos: <b id="f2cOk">0</b> un</span><span>Faltando: <b id="f2cFalta" class="falta">0</b> un</span><span id="f2Carga" style="color:var(--muted)"></span><span id="f2Info" style="color:var(--muted)"></span><span class="sp" style="flex:1"></span><span id="f2Salvo" class="vi-salvo"></span></div>
     <div id="f2Grade" class="f2grade"></div>
     <div class="fnav" style="margin-top:14px">
-      <span style="color:var(--ink-faint);font-size:12.5px;align-self:center">Campos com * são obrigatórios.</span>
+      <span style="color:var(--ink-faint);font-size:12.5px;align-self:center">Pode enviar com campos em branco: só cód. fábrica, descrição e NCM são exigidos.</span>
       <div style="display:flex;gap:8px">
         <button class="btn" id="f2Salvar">Salvar e continuar depois</button>
         <button class="btn pri" id="f2Enviar">Enviar itens</button>
@@ -926,8 +947,20 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.21 · 03/12/2026 · Inscrição estadual obrigatória, com caixa "Isento" (grava ISENTO); CNAE obrigatório, com lista das
                       atividades do próprio CNPJ (principal e secundárias, da Receita) para escolher ou digitar; passam a
                       ser obrigatórios bairro, sistema (ERP), cargo e telefone do responsável
+   3.22 · 04/12/2026 · Fase 2 pode ser enviada com pendências: só cód. fábrica, descrição, NCM e valores em formato
+                      errado travam o envio; os demais campos em branco viram pendência (o fornecedor completa depois
+                      pelo mesmo link) e o painel mostra "Enviado c/ pendências"
+   3.23 · 04/12/2026 · Itens com pendência ganham "!" vermelho na 1ª coluna (dica lista o que falta); alerta laranja acima
+                      da grade com o total de pendentes, botão "Mostrar só pendentes" e filtro por campo que falta;
+                      erro ao salvar mostra o motivo; origem fora de 0–8 na planilha vira pendência
+   3.24 · 04/12/2026 · Importação de itens: "N/A", "NA", "N/D", "não se aplica" contam como vazio (antes travavam como
+                      FCI inválida e viravam CST IS 000 / cClassTrib IS 000000)
+   3.25 · 04/12/2026 · Percentuais sempre gravados em %: coluna que vem em decimal (0,112) é convertida (11,2%); célula
+                      formatada como % no Excel e valor com "%" já contam como percentual; a importação avisa o que converteu
+   3.26 · 04/12/2026 · Barra de pendências acima da grade (começa cheia e diminui até zerar conforme os dados são
+                      completados); Cód. Interno vazio não mostra mais traço (não é pendência: é preenchido pela Vilarejo)
    ============================================================ */
-const VERSAO = { num:'3.21', data:'03/12/2026' };
+const VERSAO = { num:'3.26', data:'04/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1837,6 +1870,10 @@ const REGRAS_ITEM = [
   ['cclasstrib_is','cClassTrib IS inválido', i => !vazio(i.cclasstrib_is) && !/^\d{6}$/.test(i.cclasstrib_is)]
 ];
 function faltasItem(i){ return REGRAS_ITEM.filter(r => r[2](i)).map(r => r[1]); }
+/* O que TRAVA o envio da fase 2: cód. fábrica, descrição, NCM e valor preenchido com formato errado.
+   Os demais obrigatórios em branco são PENDÊNCIA: o fornecedor pode enviar e completar depois pelo mesmo link. */
+const TRAVA_ENVIO = new Set(['cód. fábrica','descrição','NCM','cClassTrib ≠ CST','FCI inválida','EAN14 inválido','% redução','CST IS inválido','cClassTrib IS inválido']);
+function travasItem(i){ return faltasItem(i).filter(n => TRAVA_ENVIO.has(n)); }
 /* chaves dos campos com problema (para destacar na tela) */
 function chavesFaltando(i){ return new Set(REGRAS_ITEM.filter(r => r[2](i)).map(r => r[0])); }
 
@@ -1899,6 +1936,31 @@ function mapaCabecalho(linha){
     return MAPA_ITEM[n] || null;
   });
 }
+/* "N/A", "NA", "N/D", "não se aplica", "não possui"… = campo sem informação (não vira código 000 nem "FCI inválida") */
+const NAO_SE_APLICA = /^(n\s*\/?\s*a|n\.\s*a\.?|n\s*\/\s*d|nd|na|n[aã]o\s+(se\s+)?aplica|n[aã]o\s+possui|n[aã]o\s+tem|sem\s+fci|isento\s+de\s+fci)$/i;
+/* Percentuais: tudo é gravado em % (11,2 = 11,2%). Se a coluna veio em decimal (0,112 = 11,2%), converte.
+   Regra por coluna da planilha: valores com "%" ou de célula formatada como % já são percentuais; nos demais,
+   se todos ficam entre 0 e 1 e algum tem 3 ou mais casas decimais (0,0005 · 0,112), a coluna está em decimal → ×100.
+   (0,9 · 0,05 · 0,1 continuam como estão: são as alíquotas de teste de 2026–2028 já em %.) */
+const COLS_PCT = ['aliq_ibs_uf','aliq_ibs_mun','aliq_cbs','aliq_is','pct_reducao','aliq_ipi','aliq_icms','mva','pct_importacao'];
+const ROT_PCT = { aliq_ibs_uf:'% IBS UF', aliq_ibs_mun:'% IBS Mun.', aliq_cbs:'% CBS', aliq_is:'% IS', pct_reducao:'% Redução', aliq_ipi:'IPI', aliq_icms:'ICMS', mva:'MVA', pct_importacao:'% Importação' };
+const casasDec = n => { const t = String(n); if (/e-/i.test(t)) return +t.split(/e-/i)[1] + ((t.split(/e/i)[0].split('.')[1]||'').length); return (t.split('.')[1]||'').length; };
+function converterPercentuais(itens){
+  const conv = {};
+  COLS_PCT.forEach(k => {
+    const vals = itens.filter(i => typeof i[k]==='number' && !(i._pctSinal && i._pctSinal[k]) && i[k]!==0);
+    if (!vals.length) return;
+    const emDecimal = vals.every(i => i[k] > 0 && i[k] <= 1) && vals.some(i => casasDec(i[k]) >= 3);
+    if (!emDecimal) return;
+    vals.forEach(i => { i[k] = Math.round(i[k]*100*1e6)/1e6; });
+    conv[k] = vals.length;
+  });
+  return conv;
+}
+function txtConvertidos(r){
+  const ks = Object.keys(r.convertidos||{}); if (!ks.length) return '';
+  return ' Percentuais que vieram em decimal foram convertidos para % (ex.: 0,112 → 11,2%): ' + ks.map(k => ROT_PCT[k]).join(', ') + '.';
+}
 function lerPlanilhaItens(entrada){
   const rows = Array.isArray(entrada) ? entrada : parseCSV(entrada);
   /* cabeçalho = última das primeiras linhas que ainda têm a coluna Cód. Fábrica (cabeçalho em 3 linhas mescladas) */
@@ -1910,10 +1972,12 @@ function lerPlanilhaItens(entrada){
   const cab = mapaCabecalho(rows[h]);
   const itens = rows.slice(h+1).map(r => {
     const o = {}; cab.forEach((k,i) => { if (!k || r[i]==null) return; const v = String(r[i]).trim().replace(/^="(.*)"$/,'$1').trim();
-      if (v!=='' && !/^[-–—]+$/.test(v)) o[k] = v; });   // "-" = pendente, igual a vazio
+      if (v!=='' && !/^[-–—]+$/.test(v) && !NAO_SE_APLICA.test(v)) o[k] = v; });   // "-" e "N/A" = vazio
+    const comSinal = {}; COLS_PCT.forEach(k => { if (k in o && /%/.test(o[k])) comSinal[k] = true; });   // "12%" já é percentual
     NUM_ITEM.forEach(k => { if (k in o) o[k] = lerNum(o[k]); });
+    if (Object.keys(comSinal).length) Object.defineProperty(o, '_pctSinal', { value: comSinal, enumerable:false });
     if ('zfm' in o) o.zfm = /^(s|sim|1|x|true)$/i.test(o.zfm);
-    if ('origem' in o) { const n = parseInt(o.origem,10); o.origem = isNaN(n)?null:n; }
+    if ('origem' in o) { const n = parseInt(o.origem,10); o.origem = (isNaN(n) || n<0 || n>8) ? null : n; }
     ['ncm','ean','cest','ean14','cst_icms'].forEach(k => { if (k in o) o[k] = dig(o[k]); });
     if ('cst_icms' in o && o.cst_icms.length===1) o.cst_icms = o.cst_icms.padStart(2,'0');
     if ('ncm' in o && o.ncm.length===7) o.ncm = o.ncm.padStart(8,'0');
@@ -1923,7 +1987,8 @@ function lerPlanilhaItens(entrada){
     if ('cod_interno' in o) o.cod_interno = o.cod_interno.replace(/\.0+$/,'');
     return o;
   }).filter(o => !vazio(o.cod_fabrica) || !vazio(o.cod_interno));
-  return { itens, temCnpj: cab.includes('_cnpj'), temNome: cab.includes('_fornome'), erp: ehPlanilhaERP(rows[h]) };
+  const convertidos = converterPercentuais(itens);
+  return { itens, convertidos, temCnpj: cab.includes('_cnpj'), temNome: cab.includes('_fornome'), erp: ehPlanilhaERP(rows[h]) };
 }
 async function lerArquivoTexto(file){
   const buf = await file.arrayBuffer();
@@ -2029,7 +2094,12 @@ async function xlsxParaLinhas(file){
   const ws = wb.worksheets[0]; const out = [];
   const txt = v => v==null ? '' : typeof v==='object' ? (v.richText ? v.richText.map(t=>t.text).join('') : v.result!=null ? String(v.result) : v.text!=null ? String(v.text) : v instanceof Date ? v.toISOString() : '') : String(v);
   for (let r = 1; r <= ws.rowCount; r++){
-    const row = []; for (let k = 1; k <= ws.columnCount; k++) row.push(txt(ws.getCell(r, k).value).trim());
+    const row = []; for (let k = 1; k <= ws.columnCount; k++){
+      const cel = ws.getCell(r, k), v = cel.value;
+      const num = typeof v==='number' ? v : (v && typeof v==='object' && typeof v.result==='number' ? v.result : null);
+      if (num!==null && /%/.test(cel.numFmt||'')) row.push(String(Math.round(num*100*1e6)/1e6)+'%');
+      else row.push(txt(v).trim());
+    }
     if (row.some(x => x!=='')) out.push(row);
   }
   return out;
@@ -2070,7 +2140,9 @@ function render2(){
       <td title="${esc(f.razao_social)}"><b style="font-weight:600">${esc(f.razao_social)}</b>${f.nome_fantasia?`<span style="color:var(--muted)"> · ${esc(f.nome_fantasia)}</span>`:''}</td>
       <td class="mono" style="text-align:right">${r.itens.toLocaleString('pt-BR')}</td>
       <td class="mono" style="text-align:right">${r.completos.toLocaleString('pt-BR')}</td>
-      ${celStatus(f.status_fase2, STATUS2[f.status_fase2], f.fase2_aberto_em, f.fase2_ultimo_acesso_em, f.fase2_acessos)}
+      ${f.status_fase2==='respondido' && r.completos < r.itens
+        ? celStatus('pendencia', 'Enviado c/ pendências', f.fase2_aberto_em, f.fase2_ultimo_acesso_em, f.fase2_acessos)
+        : celStatus(f.status_fase2, STATUS2[f.status_fase2], f.fase2_aberto_em, f.fase2_ultimo_acesso_em, f.fase2_acessos)}
       <td><div class="acts">
         ${btCopiar('convite2', !!f.fase2_link_enviado_em || f.status_fase2!=='pendente', f.fase2_link_enviado_em)}
         <button class="btn sm" data-a="baixar2" title="${r.itens?'Planilha com os itens deste fornecedor':'Planilha em branco para enviar ao fornecedor'}">${r.itens?'Baixar itens':'Baixar modelo'}</button>
@@ -2140,8 +2212,9 @@ function viCelula(i, c, r, j, ch){
   const tipo = VI_COD.includes(c.k) ? 'cod' : VI_CENTRO.includes(c.k) ? 'ctr' : NUM_ITEM.includes(c.k) ? 'num' : '';
   const cls = ['c'+j, tipo, vaz?'vaz':'', c.ro?'ro':'', falta?'falta':'', j<VI_FIXAS?'fixa':''].filter(Boolean).join(' ');
   /* vazio: "-" vermelho se obrigatório, "-" cinza se opcional */
-  const conteudo = vaz ? (falta ? '<i>-</i>' : '<em>-</em>') : esc(String(v));
-  return `<td class="${cls}" data-r="${r}" data-j="${j}" title="${esc(String(v))}">${conteudo}</td>`;
+  let conteudo = vaz ? (falta ? '<i>-</i>' : c.k==='cod_interno' ? '' : '<em>-</em>') : esc(String(v));
+  if (j===0 && i._f && i._f.length) conteudo = `<span class="pd" title="${esc('Pendente: '+i._f.join(', '))}">!</span>` + conteudo;
+  return `<td class="${cls}" data-r="${r}" data-j="${j}" title="${esc(j===0 && i._f && i._f.length ? 'Pendente: '+i._f.join(', ') : String(v))}">${conteudo}</td>`;
 }
 function viLinha(i, r){
   const ch = chavesFaltando(i);
@@ -2166,7 +2239,7 @@ function viCabecalho(){
 }
 
 async function abrirItensForn(f){
-  VI_MODO = 'painel'; VI_FORN = f; VI_SEL = null; VI_FILTROS = {}; viPopFechar(); viFecharEditor(false); $('viBusca').value = ''; $('viFiltro').value = '';
+  VI_MODO = 'painel'; VI_FORN = f; VI_SEL = null; VI_FILTROS = {}; VI_PEND_CAMPO = ''; VI_BASE = null; viPopFechar(); viFecharEditor(false); $('viBusca').value = ''; $('viFiltro').value = '';
   $('viCrumb').textContent = f.razao_social; $('viTit').textContent = f.razao_social;
   $('viSub').textContent = `${fmtCNPJ(f.cnpj)} · clique na célula para editar; em vermelho, o que falta`;
   PGATIVA = '4'; ['1','2','3','4'].forEach(n => $('pg'+n).classList.toggle('hide', n!=='4'));
@@ -2186,10 +2259,12 @@ function resumoVI(){
   const top = Object.entries(cont).sort((a,b)=>b[1]-a[1]).slice(0,4);
   $('viCampos').innerHTML = top.length ? 'Mais faltam: ' + top.map(([c,n]) => `<b>${esc(c)}</b> (${n.toLocaleString('pt-BR')})`).join(' · ') : '';
 }
+let VI_PEND_CAMPO = '';   // filtro: só itens que têm pendência neste campo
 function filtradosVI(){
   const forn = VI_MODO==='forn';
   const q = $(forn?'f2fBusca':'viBusca').value.trim().toLowerCase(), fl = forn ? ({falta:'pend', ok:'ok'}[$('f2fSit').value] || '') : $('viFiltro').value;
   return VI_ITENS.filter(i => (!fl || (fl==='pend' ? i._f.length : !i._f.length)) &&
+    (!VI_PEND_CAMPO || i._f.includes(VI_PEND_CAMPO)) &&
     (!q || [i.cod_interno, i.cod_fabrica, i.codigo, i.descricao].some(c => String(c??'').toLowerCase().includes(q)) || (dig(q) && dig(i.ncm).includes(dig(q)))) &&
     viPassaFiltros(i));
 }
@@ -2272,8 +2347,54 @@ $('viHead').addEventListener('click', e => { const b = e.target.closest('.vi-fb'
 document.addEventListener('mousedown', e => { const p = document.querySelector('.vi-pop'); if (p && !p.contains(e.target) && !e.target.closest('.vi-fb')) viPopFechar(); });
 $('viWrap').addEventListener('scroll', () => { const p = document.querySelector('.vi-pop'); if (p && $('viWrap').scrollLeft !== +(p.dataset.sl ?? $('viWrap').scrollLeft)) viPopFechar(); if (p) p.dataset.sl = $('viWrap').scrollLeft; });
 window.addEventListener('resize', viPopFechar);
+/* alerta de pendências acima da grade (painel e link do fornecedor) */
+/* barra de pendências: começa cheia com o que falta ao abrir e vai diminuindo até zerar */
+let VI_BASE = null;
+function viBarraPend(){
+  const el = $('viPbar'); if (!el) return;
+  const pendItens = VI_ITENS.filter(i => i._f && i._f.length).length;
+  const pendCampos = VI_ITENS.reduce((s,i) => s + ((i._f && i._f.length) || 0), 0);
+  if (VI_BASE===null || pendCampos > VI_BASE) VI_BASE = pendCampos;
+  const n = x => x.toLocaleString('pt-BR');
+  if (!VI_ITENS.length){ el.style.display='none'; return; }
+  el.style.display='';
+  el.classList.toggle('zero', pendCampos===0);
+  const w = VI_BASE ? Math.round(pendCampos/VI_BASE*1000)/10 : 0;
+  el.innerHTML = pendCampos===0
+    ? `<span class="lb">✓ Nenhuma pendência</span><span class="tr"><i style="width:100%"></i></span><span class="nm">${n(VI_ITENS.length)} item(ns) completos</span>`
+    : `<span class="lb">Pendências</span><span class="tr"><i style="width:${w}%"></i></span>
+       <span class="nm"><b>${n(pendCampos)}</b> informação(ões) faltando em <b>${n(pendItens)}</b> de ${n(VI_ITENS.length)} item(ns)${VI_BASE>pendCampos?` · já resolvidas: ${n(VI_BASE-pendCampos)}`:''}</span>`;
+}
+function viAlerta(){
+  viBarraPend();
+  const el = $('viAlerta'); if (!el) return;
+  const forn = VI_MODO==='forn';
+  const pend = VI_ITENS.filter(i => i._f && i._f.length);
+  if (!pend.length){ el.classList.remove('on'); el.innerHTML = ''; VI_PEND_CAMPO = ''; return; }
+  const cont = {}; pend.forEach(i => i._f.forEach(c => cont[c] = (cont[c]||0)+1));
+  const campos = Object.entries(cont).sort((a,b)=>b[1]-a[1]);
+  const soPend = (forn ? $('f2fSit').value==='falta' : $('viFiltro').value==='pend');
+  const n = x => x.toLocaleString('pt-BR');
+  el.innerHTML = `<span class="ic">!</span><div class="tx">
+      <b>${n(pend.length)} de ${n(VI_ITENS.length)} item(ns) com pendência de informação.</b>
+      ${forn ? 'Pode salvar e enviar assim mesmo; completem quando tiverem os dados.' : 'Os itens ficam salvos assim; o fornecedor completa depois pelo link.'}
+      Clique num campo para ver só os itens que estão sem ele:
+      <div class="cps">${campos.map(([c,q]) => `<button type="button" class="cp${VI_PEND_CAMPO===c?' on':''}" data-c="${esc(c)}">${esc(c)} · ${n(q)} un</button>`).join('')}</div></div>
+    <div class="ac"><button type="button" data-a="pend" class="${soPend?'on':''}">${soPend?'Mostrar todos':'Mostrar só pendentes'}</button>
+      ${VI_PEND_CAMPO?'<button type="button" data-a="limpa">× Limpar campo</button>':''}</div>`;
+  el.classList.add('on');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('#viAlerta button'); if (!b) return;
+  const forn = VI_MODO==='forn', sel = $(forn?'f2fSit':'viFiltro'), valPend = forn?'falta':'pend';
+  if (b.dataset.c){ VI_PEND_CAMPO = VI_PEND_CAMPO===b.dataset.c ? '' : b.dataset.c; }
+  else if (b.dataset.a==='pend'){ sel.value = sel.value===valPend ? '' : valPend; }
+  else if (b.dataset.a==='limpa'){ VI_PEND_CAMPO = ''; }
+  forn ? renderF2() : renderVI();
+});
 function renderVI(){
   if (!gradeVisivel()) return;
+  viAlerta();
   viFecharEditor(false);
   VI_LISTA = filtradosVI(); VI_REND = 0; VI_SEL = null;
   $('viBody').innerHTML = VI_LISTA.length ? '' : `<tr><td colspan="${VI_COLS.length}"><div class="empty">${VI_ITENS.length?'Nenhum item no filtro.':'Este fornecedor ainda não tem itens. Carregue em Importação de dados.'}</div></td></tr>`;
@@ -2369,6 +2490,7 @@ function viGravar(mudancas){
   if (invalidos) toast(`${invalidos} valor(es) inválido(s) não foram gravados.`);
   const linhas = Object.entries(porLinha);
   linhas.forEach(([r, upd]) => { const i = VI_LISTA[r]; Object.assign(i, upd); i._f = faltasItem(i); viRedesenharLinha(+r); });
+  viAlerta();
   if (!linhas.length){ mudancas.forEach(m => viRedesenharLinha(m.r)); return; }
   if (VI_MODO==='forn'){ resumoF2(); viAgendarSalvarForn(); return; }
   resumoVI();
@@ -2604,7 +2726,7 @@ function abrirImportacao(fixo){
     const ok = r.itens.filter(i => fornDe(i)).length, fora = r.itens.length - ok;
     aviso('i2Msg', `${ok.toLocaleString('pt-BR')} item(ns) serão carregados para ${fixo.razao_social}` +
       (fora ? ` · ${fora.toLocaleString('pt-BR')} item(ns) de outros fornecedores ficam de fora.` : '.') +
-      (r.erp ? ' Planilha do ERP reconhecida: IPI, Peso, Grupo Tributação, Taxa Efetiva, Dif.ICMS e Custo não são importados.' : ''), ok?'ok':'erro');
+      (r.erp ? ' Planilha do ERP reconhecida: IPI, Peso, Grupo Tributação, Taxa Efetiva, Dif.ICMS e Custo não são importados.' : '') + txtConvertidos(r), ok?'ok':'erro');
     $('i2Res').innerHTML = nomesPlan.length < 2 ? '' : `
       <div class="sec-t" style="margin-top:6px">A planilha tem itens de ${nomesPlan.length} fornecedores · marque os que são de ${esc(fixo.razao_social)}</div>
       <div style="max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:4px 10px">
@@ -2630,7 +2752,7 @@ function abrirImportacao(fixo){
     const faltam = Object.entries(semForn).sort((a,b)=>b[1]-a[1]);
     aviso('i2Msg', `${ok.toLocaleString('pt-BR')} item(ns) de ${okForn.size} fornecedor(es) prontos para importar` +
       (faltam.length ? ` · ${faltam.reduce((s,x)=>s+x[1],0).toLocaleString('pt-BR')} item(ns) de ${faltam.length} fornecedor(es) não encontrados na base (escolha abaixo ou deixe ignorado).` : '.') +
-      (r.erp ? ' Planilha do ERP reconhecida: IPI, Peso, Grupo Tributação, Taxa Efetiva, Dif.ICMS e Custo não são importados.' : ''), ok?'ok':'erro');
+      (r.erp ? ' Planilha do ERP reconhecida: IPI, Peso, Grupo Tributação, Taxa Efetiva, Dif.ICMS e Custo não são importados.' : '') + txtConvertidos(r), ok?'ok':'erro');
     $('i2Res').innerHTML = !faltam.length ? '' : `
       <div class="sec-t" style="margin-top:6px">Fornecedores não encontrados</div>
       <div style="max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:9px">
@@ -2712,7 +2834,7 @@ async function iniciarFase2(){
   }
   const f = data.fornecedor;
   $('f2Tit').textContent = `Itens que a ${f.nome_fantasia||f.razao_social} fornece à Rede Vilarejo`;
-  ITENS = (data.itens||[]).map(i => ({ ...i }));
+  ITENS = (data.itens||[]).map(i => ({ ...i })); VI_BASE = null;
   SNAP2 = JSON.stringify(ITENS); marcarAba('2');
   /* a mesma grade do painel, levada para a tela do fornecedor */
   VI_MODO = 'forn';
@@ -2853,6 +2975,7 @@ $('f2Importar').onclick = () => {
                 || (!vazio(n.cod_fabrica) && ITENS.find(x => String(x.cod_fabrica)===String(n.cod_fabrica) || String(x.codigo)===String(n.cod_fabrica)));
         const proibido = ['_cnpj','_fornome','_razao','cod_interno','codigo','cod_departamento','departamento','cod_secao','secao','cod_categoria','categoria'];
         if (ex){ Object.entries(n).forEach(([k,val]) => { if (!proibido.includes(k) && !vazio(val)) ex[k] = val; }); atual++; }
+        else if (!vazio(n.cod_fabrica) && ITENS.some(x => String(x.codigo)===String(n.cod_fabrica))){ atual++; }
         else if (!vazio(n.cod_fabrica)){ const c = { origem_carga:'fornecedor' }; Object.entries(n).forEach(([k,val]) => { if (!proibido.includes(k)) c[k] = val; });
           c.codigo = n.cod_fabrica; ITENS.push(c); novos++; }
         else ign++;   // só Código interno, sem item correspondente: não dá para incluir
@@ -2863,7 +2986,7 @@ $('f2Importar').onclick = () => {
     const r = lerPlanilhaItens(txt); lidos = [];
     if (r.erro) return aviso('ipMsg', r.erro, 'erro');
     lidos = r.itens;
-    aviso('ipMsg', `${lidos.length.toLocaleString('pt-BR')} item(ns) lidos da planilha.`, lidos.length?'ok':'erro');
+    aviso('ipMsg', `${lidos.length.toLocaleString('pt-BR')} item(ns) lidos da planilha.` + txtConvertidos(r), lidos.length?'ok':'erro');
   };
   ov.querySelector('#ipArq').onchange = async e => { const f = e.target.files[0]; if (!f) return; ov.querySelector('#ipTxt').value=''; try{ analisar(await lerArquivo(f)); }catch(er){ aviso('ipMsg','Não consegui ler o arquivo: '+er.message,'erro'); } };
   ov.querySelector('#ipTxt').oninput = e => analisar(e.target.value);
@@ -2871,8 +2994,11 @@ $('f2Importar').onclick = () => {
 
 async function salvarF2(finalizar){
   const payload = ITENS.map(i => { const o = { codigo: i.codigo }; CAMPOS_FORN.forEach(([k]) => { if (k!=='qtd_caract' && k!=='cod_interno') o[k] = i[k]===undefined?null:i[k]; }); return o; });
+  /* código repetido na planilha derruba o salvamento inteiro no banco: fica a última linha de cada código */
+  const unicos = {}; payload.forEach(o => { if (!vazio(o.codigo)) unicos[String(o.codigo).trim()] = o; });
+  payload.length = 0; payload.push(...Object.values(unicos));
   const { error } = await sb.rpc('fase2_salvar', { p_token: TOKEN, p_itens: payload, p_finalizar: !!finalizar });
-  if (error){ toast('Não foi possível salvar. Tente novamente.'); return false; }
+  if (error){ console.error('fase2_salvar', error); toast('Não foi possível salvar: '+(error.message||'tente novamente')); return false; }
   SNAP2 = JSON.stringify(ITENS);
   return true;
 }
@@ -2892,13 +3018,19 @@ $('f2Salvar').onclick = async () => {
 };
 $('f2Enviar').onclick = async () => {
   if (!ITENS.length) return toast('Inclua ao menos um item antes de enviar.');
-  const falt = ITENS.filter(i => faltasItem(i).length);
-  if (falt.length){
+  const trav = ITENS.filter(i => travasItem(i).length);
+  if (trav.length){
     $('f2fSit').value = 'falta'; renderF2();
-    return toast(`${falt.length} item(ns) ainda com informação faltando. Mostrando só eles.`);
+    return toast(`${trav.length} item(ns) sem cód. fábrica, descrição ou NCM válido (ou com valor em formato errado). Corrija para enviar.`);
+  }
+  const pend = ITENS.filter(i => faltasItem(i).length);
+  if (pend.length){
+    const cont = {}; pend.forEach(i => faltasItem(i).forEach(n => cont[n] = (cont[n]||0)+1));
+    const top = Object.entries(cont).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([n,q]) => `• ${n}: ${q} item(ns)`).join('\n');
+    if (!confirm(`${pend.length} de ${ITENS.length} item(ns) estão com campos em branco:\n\n${top}\n\nSe vocês não têm essas informações agora, podem enviar assim mesmo. Os campos em branco ficam como pendência e podem ser completados depois pelo mesmo link.\n\nEnviar com pendências?`)) return;
   }
   $('f2Enviar').disabled = true; const ok = await salvarF2(true); $('f2Enviar').disabled = false;
-  if (ok) telaFimF2('Itens enviados. Obrigado!', `Recebemos a tributação de ${ITENS.length.toLocaleString('pt-BR')} item(ns). Se precisar corrigir algo, é só abrir o mesmo link de novo.`, false);
+  if (ok) telaFimF2('Itens enviados. Obrigado!', `Recebemos ${ITENS.length.toLocaleString('pt-BR')} item(ns)${pend.length?`, sendo ${pend.length.toLocaleString('pt-BR')} com campos em branco. Quando tiverem essas informações, é só abrir o mesmo link, completar e enviar de novo`:'. Se precisar corrigir algo, é só abrir o mesmo link de novo'}.`, false);
 };
 
 /* =========================================================

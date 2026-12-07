@@ -99,6 +99,12 @@ aside{width:236px;flex:0 0 auto;background:var(--side);border-right:1px solid va
 .acct .nm span{font-size:11.5px;color:var(--ink-faint)}
 
 main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:14px;padding:20px 30px 16px;overflow:hidden}
+/* tela cheia: esconde o menu lateral e devolve toda a largura ao conteudo */
+.btn-full{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:9px;
+  width:36px;height:36px;display:grid;place-items:center;cursor:pointer;font-size:16px;line-height:1;padding:0;font-weight:700}
+.btn-full:hover{background:rgba(255,255,255,.3)}
+body.full #vw-painel aside{display:none}
+body.full #vw-painel main{padding:16px 20px 14px}
 .crumb{color:var(--ink-faint);font-size:13px;font-weight:500}
 .crumb b{color:var(--ink-soft);font-weight:600}
 .page-head{display:flex;align-items:center;gap:13px}
@@ -499,6 +505,7 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
       <div class="tagline"><div class="t1">Dados que conectam</div><div class="t2">melhores decisões</div></div>
     </div>
     <div class="header-right">
+      <button class="btn-full" id="btnFull" title="Expandir: esconde o menu lateral">&#10530;</button>
       <div class="user">
         <div class="avatar" id="avatar" title="Sair do sistema" style="cursor:pointer">?</div>
         <div class="who"><b id="whoNome">—</b><span id="whoPapel">—</span></div>
@@ -983,8 +990,14 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.32 · 04/12/2026 · "!" de pendência numa coluna própria à esquerda (mouse em cima mostra o que falta); peso com 3 casas
    3.33 · 04/12/2026 · Clique no "!" abre uma caixa com o que falta preencher; clicar no campo leva direto à célula
    3.34 · 04/12/2026 · Percentuais exibidos com % na grade e na planilha baixada (0,05% · 11,20%)
+   3.35 · 07/12/2026 · Percentual com padrão único em todo o sistema (0,05% · 0,05% · 11,20%): duas casas na grade, na
+                      ficha do item, no formulário do fornecedor, na edição de célula e na planilha baixada; a conversão
+                      de decimal passa a ser decidida pela planilha inteira (0,0005 e 0,112 juntos viram 0,05% e 11,20%,
+                      inclusive quando uma das colunas é 0,1), e vale também para o que é digitado e colado do Excel
+   3.36 · 07/12/2026 · Botão de expandir no topo: esconde o menu lateral e dá toda a largura à tela (Esc volta); a
+                      escolha fica guardada e as listas recalculam as linhas que cabem
    ============================================================ */
-const VERSAO = { num:'3.34', data:'04/12/2026' };
+const VERSAO = { num:'3.36', data:'07/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1259,6 +1272,23 @@ $('fBusca').addEventListener('input', ()=>{ pagina=0; render(); });
 $('fStatus').addEventListener('change', ()=>{ pagina=0; render(); });
 $('pgPrev').onclick = ()=>{ pagina--; render(); };
 $('pgNext').onclick = ()=>{ pagina++; render(); };
+/* ---------- Tela cheia: esconde o menu lateral e devolve a largura ao conteúdo ---------- */
+function telaCheia(on){
+  document.body.classList.toggle('full', on);
+  const b = $('btnFull');
+  b.innerHTML = on ? '&#10531;' : '&#10530;';
+  b.title = on ? 'Restaurar o menu lateral (Esc)' : 'Expandir: esconde o menu lateral';
+  try{ localStorage.setItem('elo_reforma_full', on ? '1' : '0'); }catch(e){}
+  window.dispatchEvent(new Event('resize'));   /* a lista recalcula quantas linhas cabem */
+}
+$('btnFull').onclick = () => telaCheia(!document.body.classList.contains('full'));
+document.addEventListener('keydown', e => {
+  if (e.key!=='Escape' || !document.body.classList.contains('full')) return;
+  if (document.querySelector('.ov') || VI_EDIT || (e.target.closest && e.target.closest('input,select,textarea'))) return;
+  telaCheia(false);
+});
+try{ if (localStorage.getItem('elo_reforma_full')==='1') telaCheia(true); }catch(e){}
+
 let rsz; window.addEventListener('resize', ()=>{ clearTimeout(rsz); rsz=setTimeout(()=>{
   if(!$('vw-painel').classList.contains('hide')){ PGATIVA==='1' ? render() : PGATIVA==='2' ? render2() : null; }
   },120); });
@@ -1837,7 +1867,13 @@ const RE_FCI = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const vazio = v => v===null || v===undefined || String(v).trim()==='';
 const numBR = v => vazio(v) ? '' : Number(v).toLocaleString('pt-BR',{maximumFractionDigits:4});
-const lerNum = v => { if (vazio(v)) return null; const n = Number(String(v).replace(/%/g,'').trim().replace(/\./g, m=>m).replace(',', '.')); return isNaN(n) ? null : n; };
+/* percentuais: sempre 2 casas (padrao do sistema -> 0,05% · 11,20%); pctBR sem o sinal, pctPC com o sinal */
+const pctBR = v => vazio(v) ? '' : Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4});
+const pctPC = v => vazio(v) ? '' : pctBR(v) + '%';
+const lerNum = v => { if (vazio(v)) return null;
+  let t = String(v).replace(/%/g,'').replace(/[\s\u00a0]/g,'').trim();
+  if (t.includes(',')) t = t.replace(/\./g,'').replace(',', '.');   /* 1.234,56 -> 1234.56 · 11,20 -> 11.20 */
+  const n = Number(t); return isNaN(n) ? null : n; };
 /* máscaras: o sistema coloca os pontos e traços enquanto a pessoa digita (# = número, H = 0-9/A-F) */
 const MASCARAS = { ncm:'####.##.##', cest:'##.###.##', fci:'HHHHHHHH-HHHH-HHHH-HHHH-HHHHHHHHHHHH' };
 const mascSig = (k, ch) => k==='fci' ? /[0-9A-F]/i.test(ch) : /\d/.test(ch);
@@ -1909,7 +1945,7 @@ function csvItens(itens, comFornecedor){
   const linhas = itens.map(i => [
     ...(comFornecedor?[fmtCNPJ(i._cnpj), i._razao]:[]),
     ...campos.map(([k]) => k==='zfm' ? (i.zfm?'S':'N') : k==='qtd_caract' ? (vazio(i.descricao)?'':String(i.descricao).length)
-      : NUM_ITEM.includes(k) ? numBR(i[k]) : TXT_ITEM.includes(k) && !vazio(i[k]) ? `="${i[k]}"` : (i[k]??'')),
+      : COLS_PCT.includes(k) ? pctBR(i[k]) : NUM_ITEM.includes(k) ? numBR(i[k]) : TXT_ITEM.includes(k) && !vazio(i[k]) ? `="${i[k]}"` : (i[k]??'')),
     ...(comFornecedor?[faltasItem(i).length?'Falta: '+faltasItem(i).join(', '):'Completo']:[])
   ].map(cel).join(';'));
   return '﻿' + [cab.map(cel).join(';'), ...linhas].join('\r\n');
@@ -1970,16 +2006,32 @@ const COLS_PCT = ['aliq_ibs_uf','aliq_ibs_mun','aliq_cbs','aliq_is','pct_reducao
 const ROT_PCT = { aliq_ibs_uf:'% IBS UF', aliq_ibs_mun:'% IBS Mun.', aliq_cbs:'% CBS', aliq_is:'% IS', pct_reducao:'% Redução', aliq_ipi:'IPI', aliq_icms:'ICMS', mva:'MVA', pct_importacao:'% Importação' };
 const casasDec = n => { const t = String(n); if (/e-/i.test(t)) return +t.split(/e-/i)[1] + ((t.split(/e/i)[0].split('.')[1]||'').length); return (t.split('.')[1]||'').length; };
 function converterPercentuais(itens){
-  const conv = {};
+  const conv = {}, porCol = {};
   COLS_PCT.forEach(k => {
     const vals = itens.filter(i => typeof i[k]==='number' && !(i._pctSinal && i._pctSinal[k]) && i[k]!==0);
-    if (!vals.length) return;
-    const emDecimal = vals.every(i => i[k] > 0 && i[k] <= 1) && vals.some(i => casasDec(i[k]) >= 3);
-    if (!emDecimal) return;
-    vals.forEach(i => { i[k] = Math.round(i[k]*100*1e6)/1e6; });
-    conv[k] = vals.length;
+    if (vals.length) porCol[k] = vals;
   });
+  const ks = Object.keys(porCol);
+  if (!ks.length) return conv;
+  /* a planilha vem toda no mesmo formato: decide uma vez para o arquivo inteiro.
+     Está em decimal se NENHUM percentual passa de 1 e ao menos um tem 3+ casas (0,0005 · 0,112).
+     Assim 0,0005 e 0,112 são convertidos juntos (0,05% e 11,20%), uma planilha que já venha em %
+     (…11,20) não é tocada, e as alíquotas de teste 0,9 · 0,05 · 0,1 continuam como estão. */
+  const soFracao = ks.every(k => porCol[k].every(i => i[k] > 0 && i[k] <= 1));
+  const temCasas = ks.some(k => porCol[k].some(i => casasDec(i[k]) >= 3));
+  if (!(soFracao && temCasas)) return conv;
+  ks.forEach(k => { porCol[k].forEach(i => { i[k] = Math.round(i[k]*100*1e6)/1e6; }); conv[k] = porCol[k].length; });
   return conv;
+}
+/* percentual digitado ou colado: 0,112 vira 11,20% (mesma regra da planilha) */
+function lerPct(bruto, k){
+  const t = String(bruto ?? '');
+  const n = lerNum(t);
+  if (n === null) return null;
+  if (t.includes('%') || n <= 0 || n > 1 || casasDec(n) < 3) return n;
+  const c = Math.round(n*100*1e6)/1e6;
+  toast(`${ROT_PCT[k] || 'Percentual'}: ${numBR(n)} entendido como decimal e gravado como ${pctPC(c)}.`);
+  return c;
 }
 function txtConvertidos(r){
   const ks = Object.keys(r.convertidos||{}); if (!ks.length) return '';
@@ -2233,7 +2285,8 @@ function viTexto(i, k){
   if (k==='zfm') return i.zfm ? 'S' : 'N';
   if (k==='peso') return vazio(i.peso) ? '' : Number(i.peso).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});   // kg com 3 casas
   if (k==='qtd_caixa') return numBR(i[k]);
-  if (NUM_ITEM.includes(k)) return vazio(i[k]) ? '' : Number(i[k]).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4}) + (COLS_PCT.includes(k) ? '%' : '');   // alíquotas em %: 0,05% · 11,20%
+  if (COLS_PCT.includes(k)) return vazio(i[k]) ? '' : pctPC(i[k]);   /* alíquotas sempre em %: 0,05% · 11,20% */
+  if (NUM_ITEM.includes(k)) return vazio(i[k]) ? '' : Number(i[k]).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4});
   return i[k] ?? '';
 }
 /* alinhamento: códigos em fonte de largura fixa à esquerda, códigos curtos ao centro, números à direita */
@@ -2464,7 +2517,7 @@ function viAbrirEditor(r, j, inicial){
     el.innerHTML = `<option value="false" ${!i.zfm?'selected':''}>N</option><option value="true" ${i.zfm?'selected':''}>S</option>`;
   } else {
     el = document.createElement('input');
-    el.value = inicial!==undefined ? inicial : (c.k==='ncm' ? fmtNCM(i.ncm) : c.k==='cest' ? fmtCEST(i.cest) : NUM_ITEM.includes(c.k) ? numBR(i[c.k]) : (i[c.k] ?? ''));
+    el.value = inicial!==undefined ? inicial : (c.k==='ncm' ? fmtNCM(i.ncm) : c.k==='cest' ? fmtCEST(i.cest) : COLS_PCT.includes(c.k) ? pctBR(i[c.k]) : NUM_ITEM.includes(c.k) ? numBR(i[c.k]) : (i[c.k] ?? ''));
     if (MASCARAS[c.k]){ el.value = aplicarMascara(c.k, el.value); el.maxLength = MASCARAS[c.k].length; mascararCampo(el, c.k); }
   }
   el.className = 'vi-ed';
@@ -2492,6 +2545,7 @@ function viConverter(k, bruto){
   if (t==='' || /^[-–—]+$/.test(t)) return null;
   if (k==='origem'){ const n = parseInt(t,10); return n>=0 && n<=8 ? n : undefined; }
   if (k==='zfm') return /^(s|sim|1|x|true)$/i.test(t);
+  if (COLS_PCT.includes(k)){ const n = lerPct(t, k); return n===null ? undefined : n; }
   if (NUM_ITEM.includes(k)){ const n = lerNum(t); return n===null ? undefined : n; }
   if (k in VI_DIG){ let d = dig(t); if (!d) return undefined; const p = VI_DIG[k];
     if (['cst','cst_is','cclasstrib','cclasstrib_is','cst_icms'].includes(k)) d = d.padStart(p,'0');
@@ -2617,9 +2671,18 @@ document.addEventListener('paste', e => {
     const r = VI_SEL.r + a, j = VI_SEL.j + b;
     if (r < VI_LISTA.length && j < VI_COLS.length) mud.push({ r, k:VI_COLS[j].k, bruto:v });
   }));
+  /* percentuais colados: decide pelo bloco inteiro, como na planilha (0,0005 · 0,112 → 0,05% · 11,20%) */
+  let convPct = 0;
+  const pcts = mud.filter(m => COLS_PCT.includes(m.k) && !String(m.bruto).includes('%'))
+                  .map(m => ({ m, n:lerNum(m.bruto) })).filter(x => x.n !== null && x.n !== 0);
+  if (pcts.length && pcts.every(x => x.n > 0 && x.n <= 1) && pcts.some(x => casasDec(x.n) >= 3)){
+    pcts.forEach(x => { x.m.bruto = numBR(Math.round(x.n*100*1e6)/1e6) + '%'; });
+    convPct = pcts.length;
+  }
   while (VI_SEL.r + linhas.length > VI_REND && VI_REND < VI_LISTA.length) viMais();
   viGravar(mud);
-  toast(`${mud.length.toLocaleString('pt-BR')} célula(s) coladas.`);
+  toast(`${mud.length.toLocaleString('pt-BR')} célula(s) coladas.` +
+    (convPct ? ` ${convPct.toLocaleString('pt-BR')} percentual(is) vieram em decimal e foram gravados em % (ex.: 0,112 → 11,20%).` : ''));
 });
 
 $('viBusca').addEventListener('input', renderVI);
@@ -2954,7 +3017,7 @@ $('f2Novo').onclick = () => editarItem(null);
 function editarItem(it){
   const novo = !it;
   const i = it ? { ...it } : { origem_carga:'fornecedor' };
-  const v = k => esc(NUM_ITEM.includes(k) ? numBR(i[k]) : (i[k]??''));
+  const v = k => esc(COLS_PCT.includes(k) ? pctBR(i[k]) : NUM_ITEM.includes(k) ? numBR(i[k]) : (i[k]??''));
   const ov = modal(novo?'Novo item':`Item ${esc(i.cod_fabrica||i.cod_interno||i.codigo)}`, `
     <div class="sec-t">Produto</div>
     <div class="grid g4">
@@ -3021,6 +3084,7 @@ function editarItem(it){
     o.querySelectorAll('[data-k]').forEach(el => {
       const k = el.dataset.k;
       if (k==='zfm') n.zfm = el.checked;
+      else if (COLS_PCT.includes(k)) n[k] = lerPct(el.value, k);
       else if (NUM_ITEM.includes(k)) n[k] = lerNum(el.value);
       else if (k==='origem') n.origem = el.value===''?null:+el.value;
       else if (['ncm','ean','cest','ean14','cst_icms','cst','cclasstrib','cst_is','cclasstrib_is'].includes(k)) n[k] = dig(el.value) || null;

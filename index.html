@@ -1021,8 +1021,10 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.39 · 07/12/2026 · FCI aparece inteiro na grade (os 36 caracteres) e qualquer célula pode ser copiada: Ctrl+C na
                       célula selecionada, ou botão direito em cima dela para copiar a célula, a linha ou a coluna —
                       sem nenhum ícone a mais na tela
+   3.40 · 07/12/2026 · Colunas de código (FCI, EAN, EAN14, NCM, CEST, cClassTrib) medem o maior valor da lista e se
+                      alargam até caber: nada de valor cortado com reticências
    ============================================================ */
-const VERSAO = { num:'3.39', data:'07/12/2026' };
+const VERSAO = { num:'3.40', data:'07/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2342,9 +2344,25 @@ function viLinha(i, r){
 }
 /* largura mínima de cada coluna = título inteiro numa linha só */
 function viAjustarLarguras(){
-  const ctx = document.createElement('canvas').getContext('2d');
-  ctx.font = `700 11px ${getComputedStyle(document.body).fontFamily}`;
-  VI_COLS.forEach(c => { if (c.k==='_pend') return; c.w = Math.max(c.w0 ?? (c.w0 = c.w), Math.ceil(ctx.measureText(c.rot + (c.obrig?' *':'')).width) + 34); });
+  /* mede no próprio DOM (e não no canvas): só assim entra o tabular-nums das colunas de código,
+     que é mais largo que a fonte normal — era o que fazia o FCI sair com reticências */
+  const reg = document.createElement('span');
+  reg.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre';
+  document.body.appendChild(reg);
+  const mede = (txt, css) => { reg.style.cssText += ';' + css; reg.textContent = txt; return reg.offsetWidth; };
+  const FONTE_TIT = 'font:700 11px ' + getComputedStyle(document.body).fontFamily;
+  const FONTE_CEL = 'font:11.5px ' + getComputedStyle(document.body).fontFamily + ';font-variant-numeric:tabular-nums';
+  VI_COLS.forEach(c => { if (c.k==='_pend') return;
+    c.w = Math.max(c.w0 ?? (c.w0 = c.w), mede(c.rot + (c.obrig?' *':''), FONTE_TIT) + 34); });
+  /* códigos (FCI, EAN, EAN14, NCM, CEST, cClassTrib…): a coluna acompanha o maior valor da lista */
+  const amostra = (VI_ITENS || []).slice(0, 500);
+  if (amostra.length) VI_COLS.forEach(c => {
+    if (!VI_COD.includes(c.k)) return;
+    let m = 0;
+    amostra.forEach(i => { const t = viTexto(i, c.k); if (t) m = Math.max(m, mede(String(t), FONTE_CEL)); });
+    if (m) c.w = Math.min(380, Math.max(c.w, m + 22));
+  });
+  reg.remove();
 }
 function viCabecalho(){
   viAjustarLarguras();
@@ -2374,6 +2392,7 @@ async function abrirItensForn(f){
   const itens = await todosItens(f.id); if (!itens) return;
   VI_ITENS = itens.map(i => ({ ...i, _f: faltasItem(i) }))
     .sort((a,b) => (b._f.length>0)-(a._f.length>0) || String(a.descricao||'').localeCompare(String(b.descricao||'')));
+  viCabecalho();   /* agora com os itens na mão: as colunas de código se ajustam ao maior valor */
   resumoVI(); renderVI(); autoCorrigirPct();
 }
 function resumoVI(){
@@ -2788,6 +2807,7 @@ async function abrirItensTodos(){
   VI_ITENS = itens.map(i => { const f = nome[i.fornecedor_id];
       return { ...i, _forn: f ? `${f.razao_social} · ${fmtCNPJ(f.cnpj)}` : '(fornecedor excluído)', _cnpj: f?.cnpj, _razao: f?.razao_social, _f: faltasItem(i) }; })
     .sort((a,b) => String(a._forn).localeCompare(String(b._forn)) || (b._f.length>0)-(a._f.length>0) || String(a.descricao||'').localeCompare(String(b.descricao||'')));
+  viCabecalho();   /* agora com os itens na mão: as colunas de código se ajustam ao maior valor */
   resumoVI(); renderVI(); autoCorrigirPct();
 }
 $('bt2Todos').onclick = abrirItensTodos;

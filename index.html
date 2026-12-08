@@ -384,6 +384,7 @@ tr.clic{cursor:pointer}
 #viGrade td.ctr{text-align:center;font-variant-numeric:tabular-nums}
 #viGrade td.num{text-align:right;font-variant-numeric:tabular-nums}
 #viGrade td.vaz{text-align:center}
+#viGrade td.na{color:#6b7280;font-weight:600;text-align:center;font-style:normal}
 #viGrade td.ro{color:var(--muted);cursor:default}
 #viGrade td.sit-p{color:#b45309;font-weight:600}
 #viGrade td.sit-ok{color:var(--green-ink);font-weight:600}
@@ -1034,8 +1035,13 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.43 · 08/12/2026 · NCM em branco ou fora dos 8 dígitos (ex.: 8481.90.1001 — NCM + EX da TIPI) deixa de travar o
                       envio da fase 2 e passa a contar como pendência: a planilha sobe do jeito que vem e o que
                       faltar é completado depois pelo mesmo link. Travam o envio só cód. fábrica e descrição
+   3.44 · 08/12/2026 · "N/A" passa a ser resposta em qualquer campo, não falta: botão direito na célula → "N/A ·
+                      não se aplica neste item" ou "N/A em todos os <campo> em branco", ou digitar N/A na própria
+                      célula (também vale "não se aplica", "não tem", "ND"). Fica gravado em na_campos, aparece
+                      como N/A na grade e na planilha e sai da conta de pendências; digitar um valor tira o N/A.
+                      Cód. Fábrica e Descrição não aceitam N/A. Precisa do SQL ELO_Reforma_v3.44_banco.sql
    ============================================================ */
-const VERSAO = { num:'3.43', data:'08/12/2026' };
+const VERSAO = { num:'3.44', data:'08/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1901,6 +1907,14 @@ const NUM_ITEM = ['aliq_ipi','aliq_icms','mva','pct_importacao','aliq_ibs_uf','a
 const UNIDADES = ['UN','CX','PC','PCT','M','M2','M3','KG','L','GL','LT','SC','BD','RL','JG','KIT','PAR','CJ','FD','TB'];
 const STATUS2 = { pendente:'Pendente', enviado:'Link enviado', aberto:'Link aberto', em_preenchimento:'Preenchendo', respondido:'Enviado' };
 const RE_FCI = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* ---------- "N/A" = o item realmente não tem esse dado; não é falta ----------
+   Os campos marcados ficam na coluna na_campos do banco, aparecem como N/A na grade e na planilha,
+   e saem da conta de pendências. Cód. Fábrica e Descrição não aceitam N/A: sem eles o item não existe.
+   Marca-se pelo botão direito na célula ou digitando N/A (também vale "não se aplica", "não tem", "ND"). */
+const NA_PROIBIDO = new Set(['_pend','_forn','_situacao','_cnpj','_razao','cod_interno','cod_fabrica','descricao','qtd_caract','zfm']);
+const podeNA = k => !NA_PROIBIDO.has(k);
+const naDe = i => new Set(Array.isArray(i && i.na_campos) ? i.na_campos : []);
+const ehNA = (i, k) => podeNA(k) && naDe(i).has(k);
 
 const vazio = v => v===null || v===undefined || String(v).trim()==='';
 const numBR = v => vazio(v) ? '' : Number(v).toLocaleString('pt-BR',{maximumFractionDigits:4});
@@ -1922,7 +1936,11 @@ function aplicarMascara(k, v){
 }
 function mascararCampo(el, k){
   let ant = el.value;
+  /* se o que está no campo deixou de ser um código (tem letra fora do alfabeto do campo), a máscara sai
+     da frente: é alguém digitando N/A — a gravação entende e marca o campo como "não se aplica" */
+  const naoEhCodigo = v => /[a-z]/i.test(String(v).replace(k==='fci' ? /[0-9a-f]/gi : /[0-9]/g, ''));
   el.addEventListener('input', e => {
+    if (naoEhCodigo(el.value)){ ant = el.value; return; }
     let v = el.value, pos = el.selectionStart ?? v.length;
     const conta = t => [...t].filter(ch => mascSig(k, ch)).length;
     /* apagou só um ponto/traço: apaga também o número antes dele */
@@ -1966,7 +1984,7 @@ const REGRAS_ITEM = [
   ['cst_is','CST IS inválido', i => !vazio(i.cst_is) && !/^\d{3}$/.test(i.cst_is)],
   ['cclasstrib_is','cClassTrib IS inválido', i => !vazio(i.cclasstrib_is) && !/^\d{6}$/.test(i.cclasstrib_is)]
 ];
-function faltasItem(i){ return REGRAS_ITEM.filter(r => r[2](i)).map(r => r[1]); }
+function faltasItem(i){ const na = naDe(i); return REGRAS_ITEM.filter(r => !na.has(r[0]) && r[2](i)).map(r => r[1]); }
 /* O que TRAVA o envio da fase 2: só cód. fábrica e descrição (sem eles o item não existe) e valor
    preenchido com formato errado que o banco não aceita.
    Todo o resto em branco ou fora do formato — NCM incluído — é PENDÊNCIA: sobe do jeito que vem na
@@ -1974,7 +1992,7 @@ function faltasItem(i){ return REGRAS_ITEM.filter(r => r[2](i)).map(r => r[1]); 
 const TRAVA_ENVIO = new Set(['cód. fábrica','descrição','cClassTrib ≠ CST','FCI inválida','EAN14 inválido','% redução','CST IS inválido','cClassTrib IS inválido']);
 function travasItem(i){ return faltasItem(i).filter(n => TRAVA_ENVIO.has(n)); }
 /* chaves dos campos com problema (para destacar na tela) */
-function chavesFaltando(i){ return new Set(REGRAS_ITEM.filter(r => r[2](i)).map(r => r[0])); }
+function chavesFaltando(i){ const na = naDe(i); return new Set(REGRAS_ITEM.filter(r => !na.has(r[0]) && r[2](i)).map(r => r[0])); }
 
 /* ---------- planilha de itens (CSV ; com vírgula decimal, abre no Excel) ---------- */
 function csvItens(itens, comFornecedor){
@@ -2094,7 +2112,8 @@ function lerPlanilhaItens(entrada){
     const o = {}; cab.forEach((k,i) => { if (!k || r[i]==null) return; const v = String(r[i]).trim().replace(/^="(.*)"$/,'$1').trim();
       if (v==='' || /^[-–—]+$/.test(v)) return;                                    // "-" = vazio
       if (!NAO_SE_APLICA.test(v)) { o[k] = v; return; }
-      if (k==='fci') o[k] = 'N/A';   /* no FCI, "N/A" é resposta: o produto não tem FCI (nos outros campos, vale como vazio) */
+      if (k==='fci') o[k] = 'N/A';
+      if (podeNA(k)) (o.na_campos = o.na_campos || []).push(k);   /* "N/A" na planilha = o item não tem esse dado: entra como resposta, não como falta */
     });
     const comSinal = {}; COLS_PCT.forEach(k => { if (k in o && /%/.test(o[k])) comSinal[k] = true; });   // "12%" já é percentual
     NUM_ITEM.forEach(k => { if (k in o) o[k] = lerNum(o[k]); });
@@ -2201,6 +2220,7 @@ async function exportarXlsx(itens, comAdmin, nomeArquivo){
       else if (k==='_situacao'){ const fl = faltasItem(i); v = fl.length ? 'Falta: '+fl.join(', ') : 'Completo'; }
       else if (k==='zfm') v = i.zfm ? 'S' : 'N';
       else if (k==='qtd_caract') v = vazio(i.descricao) ? null : String(i.descricao).length;
+      else if (ehNA(i, k)) v = 'N/A';
       else if (NUM_ITEM.includes(k)) v = vazio(i[k]) ? null : Number(i[k]);
       else v = vazio(i[k]) ? null : String(i[k]);
       const cel = linha.getCell(j+1); cel.value = v; cel.border = borda; cel.font = { size:9, name:'Arial' };
@@ -2325,6 +2345,7 @@ viColunas();
 const VI_DIG = { ncm:8, cest:7, ean:0, ean14:14, cst_icms:2, cst:3, cclasstrib:6, cst_is:3, cclasstrib_is:6 };
 
 function viTexto(i, k){
+  if (ehNA(i, k)) return 'N/A';
   if (k==='_situacao') return i._f.length ? `Faltam ${i._f.length}: ${i._f.join(', ')}` : '✓ Completo';
   if (k==='qtd_caract') return vazio(i.descricao) ? '' : String(i.descricao).length;
   if (k==='ncm') return fmtNCM(i.ncm);
@@ -2346,7 +2367,7 @@ function viCelula(i, c, r, j, ch){
   }
   const falta = ch.has(c.k), v = viTexto(i, c.k), vaz = vazio(v);
   const tipo = VI_COD.includes(c.k) ? 'cod' : VI_CENTRO.includes(c.k) ? 'ctr' : NUM_ITEM.includes(c.k) ? 'num' : '';
-  const cls = ['c'+j, tipo, vaz?'vaz':'', c.ro?'ro':'', falta?'falta':'', j<VI_FIXAS?'fixa':'', c.k==='cod_interno'?'cod_interno_col':''].filter(Boolean).join(' ');
+  const cls = ['c'+j, tipo, vaz?'vaz':'', c.ro?'ro':'', falta?'falta':'', ehNA(i,c.k)?'na':'', j<VI_FIXAS?'fixa':'', c.k==='cod_interno'?'cod_interno_col':''].filter(Boolean).join(' ');
   /* vazio: "-" vermelho se obrigatório, "-" cinza se opcional */
   let conteudo = vaz ? (falta ? '<i>-</i>' : c.k==='cod_interno' ? '' : '<em>-</em>') : esc(String(v));
   return `<td class="${cls}" data-r="${r}" data-j="${j}" title="${esc(String(v))}">${conteudo}</td>`;
@@ -2575,14 +2596,16 @@ function viAbrirEditor(r, j, inicial){
   let el;
   if (c.k==='origem'){
     el = document.createElement('select');
-    el.innerHTML = '<option value=""></option>' + Object.entries(ORIGENS).map(([v,t]) => `<option value="${v}" ${String(i.origem)===v?'selected':''}>${esc(t)}</option>`).join('');
+    el.innerHTML = '<option value=""></option>' + Object.entries(ORIGENS).map(([v,t]) => `<option value="${v}" ${String(i.origem)===v?'selected':''}>${esc(t)}</option>`).join('')
+               + `<option value="N/A" ${ehNA(i,'origem')?'selected':''}>N/A · não se aplica</option>`;
   } else if (c.k==='zfm'){
     el = document.createElement('select');
     el.innerHTML = `<option value="false" ${!i.zfm?'selected':''}>N</option><option value="true" ${i.zfm?'selected':''}>S</option>`;
   } else {
     el = document.createElement('input');
-    el.value = inicial!==undefined ? inicial : (c.k==='ncm' ? fmtNCM(i.ncm) : c.k==='cest' ? fmtCEST(i.cest) : COLS_PCT.includes(c.k) ? pctBR(i[c.k]) : NUM_ITEM.includes(c.k) ? numBR(i[c.k]) : (i[c.k] ?? ''));
-    if (MASCARAS[c.k]){ el.value = aplicarMascara(c.k, el.value); el.maxLength = MASCARAS[c.k].length; mascararCampo(el, c.k); }
+    el.value = inicial!==undefined ? inicial : ehNA(i, c.k) ? 'N/A'
+             : (c.k==='ncm' ? fmtNCM(i.ncm) : c.k==='cest' ? fmtCEST(i.cest) : COLS_PCT.includes(c.k) ? pctBR(i[c.k]) : NUM_ITEM.includes(c.k) ? numBR(i[c.k]) : (i[c.k] ?? ''));
+    if (MASCARAS[c.k]){ if (!NAO_SE_APLICA.test(el.value)) el.value = aplicarMascara(c.k, el.value); el.maxLength = Math.max(MASCARAS[c.k].length, 12); mascararCampo(el, c.k); }
   }
   el.className = 'vi-ed';
   td.classList.add('editando'); td.textContent = ''; td.appendChild(el);
@@ -2623,13 +2646,33 @@ function viConverter(k, bruto){
 let VI_FILA = Promise.resolve();
 function viGravar(mudancas){
   const porLinha = {}; let invalidos = 0;
-  mudancas.forEach(({ r, k, bruto }) => {
+  /* lista de N/A da linha já contando o que foi mexido agora */
+  const naAtual = r => (porLinha[r] && porLinha[r].na_campos) ? porLinha[r].na_campos : [...naDe(VI_LISTA[r])];
+  mudancas.forEach(({ r, k, bruto, na }) => {
     const c = VI_COLS.find(x => x.k===k); if (!c || c.ro) return;
+    const i = VI_LISTA[r]; if (!i) return;
+    const t = String(bruto ?? '').trim();
+    /* N/A pelo botão direito (na:true) ou digitado na célula: é resposta, não falta */
+    if (na===true || (na===undefined && t!=='' && NAO_SE_APLICA.test(t))){
+      if (!podeNA(k)){ invalidos++; return; }
+      const lista = naAtual(r), upd = (porLinha[r] = porLinha[r] || {});
+      upd.na_campos = lista.includes(k) ? lista : [...lista, k];
+      if (k==='fci') upd.fci = 'N/A'; else if (!vazio(i[k])) upd[k] = null;   /* o N/A passa a ser a resposta do campo */
+      return;
+    }
+    if (na===false){   /* tirar o N/A: o campo volta a ser cobrado */
+      const upd = (porLinha[r] = porLinha[r] || {});
+      upd.na_campos = naAtual(r).filter(x => x!==k);
+      if (k==='fci' && NAO_SE_APLICA.test(String(i.fci ?? ''))) upd.fci = null;
+      return;
+    }
     const v = viConverter(k, bruto);
     if (v===undefined){ invalidos++; return; }
-    const i = VI_LISTA[r]; if (!i) return;
-    if (String(i[k] ?? '') === String(v ?? '')) return;
-    (porLinha[r] = porLinha[r] || {})[k] = v;
+    const eraNA = ehNA(i, k);
+    if (!eraNA && String(i[k] ?? '') === String(v ?? '')) return;
+    const upd = (porLinha[r] = porLinha[r] || {});
+    upd[k] = v;
+    if (eraNA) upd.na_campos = naAtual(r).filter(x => x!==k);   /* digitou um valor: deixa de ser N/A */
   });
   if (invalidos) toast(`${invalidos} valor(es) inválido(s) não foram gravados.`);
   const linhas = Object.entries(porLinha);
@@ -2759,17 +2802,37 @@ document.addEventListener('contextmenu', e => {
   viSelecionar(r, j, false);
   const m = document.createElement('div');
   m.className = 'vi-ctx';
+  const cCtx = VI_COLS[j], kCtx = cCtx.k, rotCtx = esc(cCtx.rot);
+  const naBloco = (!cCtx.ro && podeNA(kCtx)) ? `<div class="sep"></div>` + (ehNA(VI_LISTA[r], kCtx)
+      ? `<button data-a="naoff">Tirar o N/A de ${rotCtx}</button>`
+      : `<button data-a="naon">N/A · não se aplica neste item</button>`)
+    + `<button data-a="nacol">N/A em todos os ${rotCtx} em branco</button>` : '';
   m.innerHTML = `<button data-a="cel">Copiar</button><button data-a="lin">Copiar a linha</button>
-                 <div class="sep"></div><button data-a="col">Copiar a coluna ${esc(VI_COLS[j].rot)}</button>`;
+                 <div class="sep"></div><button data-a="col">Copiar a coluna ${rotCtx}</button>${naBloco}`;
   document.body.appendChild(m);
   m.style.left = Math.max(6, Math.min(e.clientX, innerWidth  - m.offsetWidth  - 8)) + 'px';
   m.style.top  = Math.max(6, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
   m.onclick = ev => { const a = ev.target.dataset && ev.target.dataset.a; if (!a) return;
     ev.stopPropagation();
+    if (a==='naon' || a==='naoff'){ viGravar([{ r, k:kCtx, na:a==='naon' }]); viCtxFechar(); return; }
+    if (a==='nacol'){ viCtxFechar(); viNAColuna(j); return; }
     a==='cel' ? viCopiarCelula(r, j) : a==='lin' ? viCopiarLinha(r) : viCopiarColuna(j);
     viCtxFechar(); };
   viCtx = m;
 });
+
+/* N/A de uma vez na coluna: só nas linhas da lista atual em que o campo está em branco
+   (o que já tem valor não é tocado — N/A é "não tem esse dado", não "apaga o que está lá") */
+function viNAColuna(j){
+  const c = VI_COLS[j]; if (!c || c.ro || !podeNA(c.k)) return;
+  const mud = [];
+  VI_LISTA.forEach((i, r) => { if (!ehNA(i, c.k) && vazio(viTexto(i, c.k))) mud.push({ r, k:c.k, na:true }); });
+  if (!mud.length) return toast(`Nenhum item com ${c.rot} em branco nesta lista.`);
+  if (!confirm(`Marcar N/A (não se aplica) em ${mud.length.toLocaleString('pt-BR')} item(ns) com ${c.rot} em branco?\n\nEsses itens saem da conta de pendências. O que já está preenchido não é alterado.`)) return;
+  while (VI_REND < VI_LISTA.length) viMais();
+  viGravar(mud);
+  toast(`${mud.length.toLocaleString('pt-BR')} item(ns) com ${c.rot} marcado como N/A.`);
+}
 
 /* colar do Excel: várias linhas e colunas a partir da célula selecionada */
 document.addEventListener('paste', e => {
@@ -3084,6 +3147,7 @@ function abrirImportacao(fixo){
       const o = lote[fid+'|'+chave] || { fornecedor_id:fid, codigo:chave, atualizado_em:agora };
       if (!cod) o.origem_carga = 'vilarejo';
       CAMPOS_IMPORT.forEach(k => { if (k in i && !vazio(i[k])) o[k] = i[k]; });
+      if (Array.isArray(i.na_campos) && i.na_campos.length) o.na_campos = [...new Set([...(o.na_campos||[]), ...i.na_campos])];
       lote[fid+'|'+chave] = o;
     });
     const linhas = Object.values(lote);
@@ -3285,7 +3349,8 @@ $('f2Importar').onclick = () => {
 };
 
 async function salvarF2(finalizar){
-  const payload = ITENS.map(i => { const o = { codigo: i.codigo }; CAMPOS_FORN.forEach(([k]) => { if (k!=='qtd_caract' && k!=='cod_interno') o[k] = i[k]===undefined?null:i[k]; }); return o; });
+  const payload = ITENS.map(i => { const o = { codigo: i.codigo }; CAMPOS_FORN.forEach(([k]) => { if (k!=='qtd_caract' && k!=='cod_interno') o[k] = i[k]===undefined?null:i[k]; });
+    o.na_campos = Array.isArray(i.na_campos) ? i.na_campos : []; return o; });
   /* código repetido na planilha derruba o salvamento inteiro no banco: fica a última linha de cada código */
   const unicos = {}; payload.forEach(o => { if (!vazio(o.codigo)) unicos[String(o.codigo).trim()] = o; });
   payload.length = 0; payload.push(...Object.values(unicos));

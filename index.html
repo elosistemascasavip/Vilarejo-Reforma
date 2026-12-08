@@ -1040,8 +1040,14 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       célula (também vale "não se aplica", "não tem", "ND"). Fica gravado em na_campos, aparece
                       como N/A na grade e na planilha e sai da conta de pendências; digitar um valor tira o N/A.
                       Cód. Fábrica e Descrição não aceitam N/A. Precisa do SQL ELO_Reforma_v3.44_banco.sql
+   3.45 · 08/12/2026 · Botão direito ganha "N/A em toda a coluna <campo>": marca a coluna inteira dos itens da
+                      lista, inclusive onde já tem valor (avisa quantos valores serão apagados), para o campo que
+                      o fornecedor não controla — a embalagem master preenchida com 1 só para passar, por exemplo.
+                      A gravação vai em lote (até 200 itens por requisição), não mais um a um
+   3.46 · 08/12/2026 · Coluna "Qtd. Carct." passa a se chamar "Qtd. Caracteres" por extenso, na grade e na
+                      planilha; continua calculada pela descrição e nunca importada
    ============================================================ */
-const VERSAO = { num:'3.44', data:'08/12/2026' };
+const VERSAO = { num:'3.46', data:'08/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1893,7 +1899,7 @@ const ORIGENS = {
 /* 3º item = true → campo interno da Vilarejo (não aparece para o fornecedor) */
 const CAMPOS_ITEM = [
   ['cod_interno','Cód. Interno'],
-  ['cod_fabrica','Cód. Fábrica'], ['descricao','Descrição'], ['fci','FCI'], ['qtd_caract','Qtd. Caract.'],
+  ['cod_fabrica','Cód. Fábrica'], ['descricao','Descrição'], ['fci','FCI'], ['qtd_caract','Qtd. Caracteres'],
   ['ncm','NCM/SH'], ['origem','Origem'], ['cst_icms','CST'], ['cest','CEST'],
   ['aliq_ipi','% IPI'], ['aliq_icms','% ICMS'], ['mva','% MVA'],
   ['cst','CST IBS/CBS'], ['cclasstrib','cClassTrib IBS/CBS'], ['aliq_ibs_uf','% IBS UF'], ['aliq_ibs_mun','% IBS Mun.'],
@@ -2025,7 +2031,7 @@ const MAPA_ITEM = (() => {
     cbs:'aliq_cbs', reducao:'pct_reducao', reducaoibscbs:'pct_reducao', cstis:'cst_is', cclasstribis:'cclasstrib_is', is:'aliq_is',
     unidade:'unidade_venda', unidadedevenda:'unidade_venda', un:'unidade_venda', qtdcaixa:'qtd_caixa', qtdeembalagem:'qtd_caixa',
     zonafranca:'zfm', zonafrancasn:'zfm', zfm:'zfm', cnpj:'_cnpj', cnpjfornecedor:'_cnpj' });
-  delete m.qtdcaract;   // calculada pela descrição, nunca importada
+  ['qtdcaracteres','qtdcaract','qtdcarct'].forEach(x => delete m[x]);   // calculada pela descrição, nunca importada
   return m;
 })();
 /* planilha do ERP da Vilarejo: Código (interno) · Descrição · Referencia (cód. fábrica) · EAN · Peso · Fornecedor (nome) · NCM · CEST ·
@@ -2144,7 +2150,7 @@ const NOME_PLANILHA = 'Elo_Formulario_Reforma';
 /* cada bloco: titulo na 1ª linha (null = coluna ocupa as 3 linhas), cor, colunas [chave, rótulo, obrigatório]; sub = sub-bloco na 2ª linha */
 const LAYOUT_XLSX = [
   { titulo:'Fornecedor', cor:'D9D9D9', admin:true, cols:[['_cnpj','CNPJ fornecedor',1],['_razao','Razão social',0]] },
-  { titulo:null, cor:'C0C0C0', cols:[['cod_interno','Cód. Interno',0],['cod_fabrica','Cód. Fábrica',1],['descricao','Descrição',1],['fci','FCI',0],['qtd_caract','Qtd. Carct.',0]] },
+  { titulo:null, cor:'C0C0C0', cols:[['cod_interno','Cód. Interno',0],['cod_fabrica','Cód. Fábrica',1],['descricao','Descrição',1],['fci','FCI',0],['qtd_caract','Qtd. Caracteres',0]] },
   { titulo:'Fiscal', cor:'FFE0BD', cols:[['ncm','NCM/SH',1],['origem','Origem',1],['cst_icms','CST',1],['cest','CEST',1],['aliq_ipi','IPI',1],['aliq_icms','ICMS',1],['mva','MVA',1]],
     sub:{ titulo:'Reforma Tributária', cor:'D4EFDA', cols:[['cst','CST IBS/CBS',1],['cclasstrib','cClassTrib IBS/CBS',1],['aliq_ibs_uf','% IBS UF',1],['aliq_ibs_mun','% IBS Mun.',1],
       ['aliq_cbs','% CBS',1],['pct_reducao','% Redução IBS/CBS',0],['cst_is','CST IS',0],['cclasstrib_is','cClassTrib IS',0],['aliq_is','% IS',0]] } },
@@ -2327,7 +2333,7 @@ const VI_LOTE = 150;   // linhas desenhadas por vez (as próximas entram ao rola
 /* colunas na ordem do cadastro do ERP, nos mesmos blocos e cores da planilha Excel */
 const VI_BLOCOS = [
   { t:'Identificação', cor:'#e6e6e6', fixo:true, cols:[['cod_interno','Cód. Interno',0,100,'ro'],['cod_fabrica','Cód. Fábrica',1,130],['descricao','Descrição',1,320]] },
-  { t:'', cor:'#e6e6e6', cols:[['fci','FCI',0,276],['qtd_caract','Qtd. Carct.',0,84,'ro']] },
+  { t:'', cor:'#e6e6e6', cols:[['fci','FCI',0,276],['qtd_caract','Qtd. Caracteres',0,92,'ro']] },
   { t:'Fiscal', cor:'#ffe0bd', cols:[['ncm','NCM/SH',1,96],['origem','Origem',1,72],['cst_icms','CST',1,56],['cest','CEST',1,82],['aliq_ipi','IPI',1,62],['aliq_icms','ICMS',1,62],['mva','MVA',1,62]] },
   { t:'Reforma Tributária', cor:'#d4efda', cols:[['cst','CST IBS/CBS',1,98],['cclasstrib','cClassTrib IBS/CBS',1,138],['aliq_ibs_uf','% IBS UF',1,74],['aliq_ibs_mun','% IBS Mun.',1,84],['aliq_cbs','% CBS',1,66],['pct_reducao','% Redução IBS/CBS',0,136],['cst_is','CST IS',0,64],['cclasstrib_is','cClassTrib IS',0,100],['aliq_is','% IS',0,56]] },
   { t:'Unidade de Venda', cor:'#cfe4ff', cols:[['ean','GTIN13 ou EAN Tributável',1,180],['peso','Peso (kg)',0,80]] },
@@ -2806,7 +2812,8 @@ document.addEventListener('contextmenu', e => {
   const naBloco = (!cCtx.ro && podeNA(kCtx)) ? `<div class="sep"></div>` + (ehNA(VI_LISTA[r], kCtx)
       ? `<button data-a="naoff">Tirar o N/A de ${rotCtx}</button>`
       : `<button data-a="naon">N/A · não se aplica neste item</button>`)
-    + `<button data-a="nacol">N/A em todos os ${rotCtx} em branco</button>` : '';
+    + `<button data-a="nacol">N/A em todos os ${rotCtx} em branco</button>`
+    + `<button data-a="natudo">N/A em toda a coluna ${rotCtx}</button>` : '';
   m.innerHTML = `<button data-a="cel">Copiar</button><button data-a="lin">Copiar a linha</button>
                  <div class="sep"></div><button data-a="col">Copiar a coluna ${rotCtx}</button>${naBloco}`;
   document.body.appendChild(m);
@@ -2815,23 +2822,56 @@ document.addEventListener('contextmenu', e => {
   m.onclick = ev => { const a = ev.target.dataset && ev.target.dataset.a; if (!a) return;
     ev.stopPropagation();
     if (a==='naon' || a==='naoff'){ viGravar([{ r, k:kCtx, na:a==='naon' }]); viCtxFechar(); return; }
-    if (a==='nacol'){ viCtxFechar(); viNAColuna(j); return; }
+    if (a==='nacol'){ viCtxFechar(); viNAColuna(j, false); return; }
+    if (a==='natudo'){ viCtxFechar(); viNAColuna(j, true); return; }
     a==='cel' ? viCopiarCelula(r, j) : a==='lin' ? viCopiarLinha(r) : viCopiarColuna(j);
     viCtxFechar(); };
   viCtx = m;
 });
 
-/* N/A de uma vez na coluna: só nas linhas da lista atual em que o campo está em branco
-   (o que já tem valor não é tocado — N/A é "não tem esse dado", não "apaga o que está lá") */
-function viNAColuna(j){
+/* N/A de uma vez na coluna, nas linhas da lista atual.
+   tudo = false: só as células em branco (o que tem valor não é tocado).
+   tudo = true:  a coluna inteira, inclusive o que está preenchido — serve para o campo que o
+                 fornecedor não controla (ex.: a embalagem master, preenchida com 1 só para
+                 passar); o valor que estava lá é apagado, porque a resposta passa a ser N/A. */
+async function viNAColuna(j, tudo){
   const c = VI_COLS[j]; if (!c || c.ro || !podeNA(c.k)) return;
-  const mud = [];
-  VI_LISTA.forEach((i, r) => { if (!ehNA(i, c.k) && vazio(viTexto(i, c.k))) mud.push({ r, k:c.k, na:true }); });
-  if (!mud.length) return toast(`Nenhum item com ${c.rot} em branco nesta lista.`);
-  if (!confirm(`Marcar N/A (não se aplica) em ${mud.length.toLocaleString('pt-BR')} item(ns) com ${c.rot} em branco?\n\nEsses itens saem da conta de pendências. O que já está preenchido não é alterado.`)) return;
-  while (VI_REND < VI_LISTA.length) viMais();
-  viGravar(mud);
-  toast(`${mud.length.toLocaleString('pt-BR')} item(ns) com ${c.rot} marcado como N/A.`);
+  const k = c.k;
+  const alvo = VI_LISTA.filter(i => !ehNA(i, k) && (tudo || vazio(viTexto(i, k))));
+  if (!alvo.length) return toast(tudo ? `Todos os itens desta lista já estão com ${c.rot} como N/A.`
+                                      : `Nenhum item com ${c.rot} em branco nesta lista.`);
+  const comValor = alvo.filter(i => !vazio(viTexto(i, k))).length;
+  if (!confirm(`Marcar N/A (não se aplica) na coluna ${c.rot} de ${alvo.length.toLocaleString('pt-BR')} item(ns)?`
+    + (comValor ? `\n\nATENÇÃO: ${comValor.toLocaleString('pt-BR')} desses itens têm ${c.rot} preenchido, e esse valor vai ser apagado.`
+                : `\n\nSão os itens com ${c.rot} em branco; o que está preenchido não é tocado.`)
+    + `\n\nEles deixam de contar como pendência nesse campo.`)) return;
+  alvo.forEach(i => {
+    i.na_campos = [...new Set([...(Array.isArray(i.na_campos)?i.na_campos:[]), k])];
+    if (k==='fci') i.fci = 'N/A'; else i[k] = null;
+    i._f = faltasItem(i);
+  });
+  if (VI_MODO==='forn'){ renderF2(); resumoF2(); viAgendarSalvarForn(); return toast(`${alvo.length.toLocaleString('pt-BR')} item(ns) com ${c.rot} como N/A.`); }
+  renderVI(); resumoVI();
+  /* grava em lote: uma requisição por grupo de até 200 itens com a mesma lista de N/A */
+  $('viSalvo').textContent = 'Salvando…'; $('viSalvo').className = 'vi-salvo s';
+  const grupos = {}; alvo.forEach(i => { const sig = JSON.stringify(i.na_campos); (grupos[sig] = grupos[sig] || []).push(i.id); });
+  const agora = new Date().toISOString();
+  let feitos = 0, erro = null;
+  for (const [sig, ids] of Object.entries(grupos)){
+    const upd = { na_campos:JSON.parse(sig), atualizado_em:agora };
+    upd[k] = k==='fci' ? 'N/A' : null;
+    for (let n = 0; n < ids.length && !erro; n += 200){
+      const parte = ids.slice(n, n+200);
+      const { error } = await sb.from('itens_fase2').update(upd).in('id', parte);
+      if (error){ erro = error; break; }
+      feitos += parte.length;
+      $('viSalvo').textContent = `Salvando… ${feitos.toLocaleString('pt-BR')}/${alvo.length.toLocaleString('pt-BR')}`;
+    }
+    if (erro) break;
+  }
+  if (erro){ $('viSalvo').textContent = 'Erro ao salvar'; $('viSalvo').className = 'vi-salvo e'; toast('Não foi possível salvar: '+erro.message); }
+  else { $('viSalvo').textContent = '✓ Salvo'; $('viSalvo').className = 'vi-salvo ok';
+         toast(`${feitos.toLocaleString('pt-BR')} item(ns) com ${c.rot} marcado como N/A.`); }
 }
 
 /* colar do Excel: várias linhas e colunas a partir da célula selecionada */

@@ -1023,8 +1023,10 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       sem nenhum ícone a mais na tela
    3.40 · 07/12/2026 · Colunas de código (FCI, EAN, EAN14, NCM, CEST, cClassTrib) medem o maior valor da lista e se
                       alargam até caber: nada de valor cortado com reticências
+   3.41 · 07/12/2026 · "N/A" no FCI passa a valer como resposta — o produto não tem FCI — e deixa de contar como
+                      "FCI inválida"; na importação o N/A do FCI é guardado (nos outros campos continua valendo vazio)
    ============================================================ */
-const VERSAO = { num:'3.40', data:'07/12/2026' };
+const VERSAO = { num:'3.41', data:'07/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1952,7 +1954,7 @@ const REGRAS_ITEM = [
   ['aliq_cbs','% CBS', i => vazio(i.aliq_cbs)],
   ['ean','GTIN/EAN', i => !/^(\d{8}|\d{12}|\d{13}|\d{14})$/.test(dig(i.ean))],
   ['qtd_caixa','qtd. caixa', i => vazio(i.qtd_caixa) || +i.qtd_caixa<=0],
-  ['fci','FCI inválida', i => !vazio(i.fci) && !RE_FCI.test(String(i.fci).trim())],
+  ['fci','FCI inválida', i => !vazio(i.fci) && !NAO_SE_APLICA.test(String(i.fci).trim()) && !RE_FCI.test(String(i.fci).trim())],   /* "N/A" = não tem FCI, é resposta válida */
   ['ean14','EAN14 inválido', i => !vazio(i.ean14) && !/^\d{14}$/.test(dig(i.ean14))],
   ['pct_reducao','% redução', i => !vazio(i.pct_reducao) && (+i.pct_reducao<0 || +i.pct_reducao>100)],
   ['cst_is','CST IS inválido', i => !vazio(i.cst_is) && !/^\d{3}$/.test(i.cst_is)],
@@ -2082,7 +2084,10 @@ function lerPlanilhaItens(entrada){
   const cab = mapaCabecalho(rows[h]);
   const itens = rows.slice(h+1).map(r => {
     const o = {}; cab.forEach((k,i) => { if (!k || r[i]==null) return; const v = String(r[i]).trim().replace(/^="(.*)"$/,'$1').trim();
-      if (v!=='' && !/^[-–—]+$/.test(v) && !NAO_SE_APLICA.test(v)) o[k] = v; });   // "-" e "N/A" = vazio
+      if (v==='' || /^[-–—]+$/.test(v)) return;                                    // "-" = vazio
+      if (!NAO_SE_APLICA.test(v)) { o[k] = v; return; }
+      if (k==='fci') o[k] = 'N/A';   /* no FCI, "N/A" é resposta: o produto não tem FCI (nos outros campos, vale como vazio) */
+    });
     const comSinal = {}; COLS_PCT.forEach(k => { if (k in o && /%/.test(o[k])) comSinal[k] = true; });   // "12%" já é percentual
     NUM_ITEM.forEach(k => { if (k in o) o[k] = lerNum(o[k]); });
     if (Object.keys(comSinal).length) Object.defineProperty(o, '_pctSinal', { value: comSinal, enumerable:false });

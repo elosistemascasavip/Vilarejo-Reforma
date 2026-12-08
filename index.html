@@ -99,21 +99,22 @@ aside{width:236px;flex:0 0 auto;background:var(--side);border-right:1px solid va
 .acct .nm span{font-size:11.5px;color:var(--ink-faint)}
 
 main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:14px;padding:20px 30px 16px;overflow:hidden}
-/* menu lateral em tres larguras: completa (236px) · reduzida, so icones (62px) · escondida (lista de itens) */
+/* menu lateral em gaveta (estilo GitHub): o ☰ abre por cima, o conteúdo nunca encolhe */
 .btn-menu{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.26);color:#fff;border-radius:9px;
   width:38px;height:38px;display:grid;place-items:center;cursor:pointer;font-size:17px;line-height:1;padding:0;margin-right:16px}
 .btn-menu:hover{background:rgba(255,255,255,.3)}
-aside{transition:width .14s ease}
-body.lat-mini #vw-painel aside{width:62px;padding:18px 8px}
-body.lat-mini #vw-painel aside .nav-title{display:none}
-body.lat-mini #vw-painel aside .nav-item{justify-content:center;gap:0;padding:11px 0}
-body.lat-mini #vw-painel aside .rot,
-body.lat-mini #vw-painel aside .nav-item small,
-body.lat-mini #vw-painel aside .acct .nm{display:none}
-body.lat-mini #vw-painel aside .acct{justify-content:center;padding:8px 0;border:0;background:transparent}
-body.lat-mini #vw-painel aside .acct .vil{margin:0;max-width:46px;height:28px}
-body.lat-off #vw-painel aside{display:none}
-body.lat-off #vw-painel main{padding:16px 20px 14px}
+#vw-painel aside{position:fixed;left:0;top:0;bottom:0;width:292px;z-index:71;border-right:1px solid var(--side-line);
+  transform:translateX(-101%);transition:transform .17s ease;box-shadow:0 0 44px rgba(16,24,40,.24);padding:14px 12px}
+body.menu-on #vw-painel aside{transform:none}
+.menu-fundo{position:fixed;inset:0;background:rgba(16,24,40,.42);z-index:70;opacity:0;pointer-events:none;transition:opacity .17s}
+body.menu-on .menu-fundo{opacity:1;pointer-events:auto}
+.menu-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 2px 14px;margin-bottom:4px;
+  border-bottom:1px solid var(--side-line)}
+.menu-topo b{font-size:15px;letter-spacing:-.01em}
+.menu-x{border:0;background:transparent;color:var(--ink-faint);font-size:19px;line-height:1;cursor:pointer;
+  padding:5px 9px;border-radius:8px}
+.menu-x:hover{background:#e8ecf4;color:var(--ink)}
+#vw-painel main{padding:16px 22px 14px}
 .crumb{color:var(--ink-faint);font-size:13px;font-weight:500}
 .crumb b{color:var(--ink-soft);font-weight:600}
 .page-head{display:flex;align-items:center;gap:13px}
@@ -529,7 +530,9 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
     </div>
   </header>
   <div class="shell">
+    <div class="menu-fundo" id="menuFundo"></div>
     <aside>
+      <div class="menu-topo"><b>ELO Reforma</b><button class="menu-x" id="menuX" title="Fechar (Esc)">&#10005;</button></div>
       <div class="nav-scroll">
         <div class="nav-title">REFORMA TRIBUTÁRIA</div>
         <div class="nav-item active" data-pg="1" title="Fornecedores · Fase 1">
@@ -1025,8 +1028,11 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       alargam até caber: nada de valor cortado com reticências
    3.41 · 07/12/2026 · "N/A" no FCI passa a valer como resposta — o produto não tem FCI — e deixa de contar como
                       "FCI inválida"; na importação o N/A do FCI é guardado (nos outros campos continua valendo vazio)
+   3.42 · 07/12/2026 · Menu lateral em gaveta, como no GitHub: o ☰ do canto esquerdo abre por cima do conteúdo, com
+                      fundo escurecido e X para fechar (Esc ou clique fora também fecham); escolher a página fecha a
+                      gaveta — a tela de trabalho fica sempre inteira
    ============================================================ */
-const VERSAO = { num:'3.41', data:'07/12/2026' };
+const VERSAO = { num:'3.42', data:'07/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1234,7 +1240,7 @@ async function entrarPainel(user){
   $('whoPapel').textContent = papel==='admin' ? 'Administrador' : 'Comprador';
   PAPEL = papel; USER_EMAIL = user.email;
   $('avatar').textContent = (user.email||'?')[0].toUpperCase();
-  show('vw-painel'); lateral('mini');
+  show('vw-painel'); menu(false);
   await carregar();
 }
 
@@ -1304,21 +1310,18 @@ $('pgNext').onclick = ()=>{ pagina++; render(); };
 /* ---------- Menu lateral: completa · reduzida (só os ícones) · escondida ----------
    O sistema trabalha com a lateral reduzida; abrir a lista de itens esconde de vez, para a grade
    ocupar a tela toda. O ☰ do canto esquerdo abre e fecha; Esc traz a lateral de volta. */
-function lateral(modo){
-  const b = document.body;
-  b.classList.toggle('lat-mini', modo==='mini');
-  b.classList.toggle('lat-off',  modo==='off');
-  $('btnFull').title = modo==='cheia' ? 'Reduzir o menu' : modo==='mini' ? 'Abrir o menu' : 'Mostrar o menu (Esc)';
-  window.dispatchEvent(new Event('resize'));   /* as listas recalculam quantas linhas cabem */
+function menu(abrir){
+  document.body.classList.toggle('menu-on', !!abrir);
+  $('btnFull').setAttribute('aria-expanded', abrir ? 'true' : 'false');
+  $('btnFull').title = abrir ? 'Fechar o menu (Esc)' : 'Abrir o menu';
 }
-const modoLateral = () => document.body.classList.contains('lat-off') ? 'off'
-                        : document.body.classList.contains('lat-mini') ? 'mini' : 'cheia';
-$('btnFull').onclick = () => lateral(modoLateral()==='mini' ? 'cheia' : 'mini');
+const menuAberto = () => document.body.classList.contains('menu-on');
+$('btnFull').onclick = e => { e.stopPropagation(); menu(!menuAberto()); };
+$('menuX').onclick = () => menu(false);
+$('menuFundo').onclick = () => menu(false);
 document.addEventListener('keydown', e => {
-  if (e.key!=='Escape' || modoLateral()!=='off') return;
-  if (document.querySelector('.ov') || VI_EDIT || (e.target.closest && e.target.closest('input,select,textarea'))) return;
-  lateral('mini');
-});
+  if (e.key==='Escape' && menuAberto() && !document.querySelector('.ov')){ e.stopPropagation(); menu(false); }
+}, true);
 let rsz; window.addEventListener('resize', ()=>{ clearTimeout(rsz); rsz=setTimeout(()=>{
   if(!$('vw-painel').classList.contains('hide')){ PGATIVA==='1' ? render() : PGATIVA==='2' ? render2() : null; }
   },120); });
@@ -1336,7 +1339,7 @@ document.querySelectorAll('.nav-item[data-pg]').forEach(n => n.onclick = () => {
   PGATIVA = n.dataset.pg;
   document.querySelectorAll('.nav-item[data-pg]').forEach(x => x.classList.toggle('active', x===n));
   ['1','2','3','4'].forEach(n => $('pg'+n).classList.toggle('hide', PGATIVA!==n));
-  lateral('mini');   /* as páginas trabalham com a lateral reduzida */
+  menu(false);   /* escolheu a página: a gaveta fecha, como no GitHub */
   PGATIVA==='1' ? render() : PGATIVA==='2' ? render2() : renderImp();
 });
 
@@ -2391,7 +2394,6 @@ async function abrirItensForn(f){
   $('viSub').textContent = `${fmtCNPJ(f.cnpj)} · clique na célula para editar; em vermelho, o que falta`;
   PGATIVA = '4'; ['1','2','3','4'].forEach(n => $('pg'+n).classList.toggle('hide', n!=='4'));
   document.querySelectorAll('.nav-item[data-pg]').forEach(x => x.classList.toggle('active', x.dataset.pg==='2'));
-  lateral('off');   /* a grade de itens pede a tela toda */
   viCabecalho();
   $('viBody').innerHTML = `<tr><td colspan="${VI_COLS.length}"><div class="empty">Carregando itens…</div></td></tr>`;
   const itens = await todosItens(f.id); if (!itens) return;
@@ -2804,7 +2806,6 @@ async function abrirItensTodos(){
   $('viSub').textContent = 'todos os fornecedores numa lista só · clique na célula para editar; ▼ em Fornecedor filtra por fornecedor';
   PGATIVA = '4'; ['1','2','3','4'].forEach(n => $('pg'+n).classList.toggle('hide', n!=='4'));
   document.querySelectorAll('.nav-item[data-pg]').forEach(x => x.classList.toggle('active', x.dataset.pg==='2'));
-  lateral('off');   /* a grade de itens pede a tela toda */
   viCabecalho();
   $('viBody').innerHTML = `<tr><td colspan="${VI_COLS.length}"><div class="empty">Carregando itens…</div></td></tr>`;
   const itens = await todosItens(null); if (!itens) return;
@@ -2816,7 +2817,7 @@ async function abrirItensTodos(){
   resumoVI(); renderVI(); autoCorrigirPct();
 }
 $('bt2Todos').onclick = abrirItensTodos;
-const voltarItens = () => { viFecharEditor(true); lateral('mini'); document.querySelector('.nav-item[data-pg="2"]').click(); };
+const voltarItens = () => { viFecharEditor(true); document.querySelector('.nav-item[data-pg="2"]').click(); };
 $('viVoltar').onclick = voltarItens;
 $('viCrumbVolta').onclick = e => { e.preventDefault(); voltarItens(); };
 /* Percentual em decimal nunca fica no banco: ao abrir a lista, o que estiver em decimal (0,0005 · 0,112)

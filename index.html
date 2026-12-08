@@ -339,6 +339,12 @@ tr.clic{cursor:pointer}
 #viGrade tr.h th.fixa{scroll-snap-align:none;scroll-snap-stop:normal}
 #viGrade td{height:26px;padding:0 7px;border-right:1px solid #eceef2;border-bottom:1px solid #eceef2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fff;cursor:cell}
 #viGrade td.fixa{background:#fafbfc}
+.vi-ctx{position:fixed;z-index:60;background:#fff;border:1px solid var(--line);border-radius:10px;padding:5px;
+  box-shadow:0 12px 32px rgba(16,24,40,.2);min-width:180px;font-size:13.5px}
+.vi-ctx button{display:block;width:100%;text-align:left;border:0;background:transparent;font:inherit;color:var(--ink);
+  padding:8px 11px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.vi-ctx button:hover{background:var(--side)}
+.vi-ctx .sep{height:1px;background:var(--line);margin:4px 2px}
 #viGrade td.c2{box-shadow:inset -2px 0 0 #d6d9df}
 #viGrade tr.pend td.c0{box-shadow:inset 3px 0 0 #d93025}
 #viGrade tr.pend td.fixa{background:#fff6f5}
@@ -1012,8 +1018,11 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.38 · 07/12/2026 · Menu lateral com três larguras e o ☰ no canto esquerdo do topo: o sistema abre e trabalha com a
                       lateral reduzida (só os ícones), o ☰ abre e fecha a lateral inteira, e abrir a lista de itens
                       esconde a lateral para a grade pegar a tela toda (Esc ou ☰ traz de volta)
+   3.39 · 07/12/2026 · FCI aparece inteiro na grade (os 36 caracteres) e qualquer célula pode ser copiada: Ctrl+C na
+                      célula selecionada, ou botão direito em cima dela para copiar a célula, a linha ou a coluna —
+                      sem nenhum ícone a mais na tela
    ============================================================ */
-const VERSAO = { num:'3.38', data:'07/12/2026' };
+const VERSAO = { num:'3.39', data:'07/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2283,7 +2292,7 @@ const VI_LOTE = 150;   // linhas desenhadas por vez (as próximas entram ao rola
 /* colunas na ordem do cadastro do ERP, nos mesmos blocos e cores da planilha Excel */
 const VI_BLOCOS = [
   { t:'Identificação', cor:'#e6e6e6', fixo:true, cols:[['cod_interno','Cód. Interno',0,100,'ro'],['cod_fabrica','Cód. Fábrica',1,130],['descricao','Descrição',1,320]] },
-  { t:'', cor:'#e6e6e6', cols:[['fci','FCI',0,150],['qtd_caract','Qtd. Carct.',0,84,'ro']] },
+  { t:'', cor:'#e6e6e6', cols:[['fci','FCI',0,276],['qtd_caract','Qtd. Carct.',0,84,'ro']] },
   { t:'Fiscal', cor:'#ffe0bd', cols:[['ncm','NCM/SH',1,96],['origem','Origem',1,72],['cst_icms','CST',1,56],['cest','CEST',1,82],['aliq_ipi','IPI',1,62],['aliq_icms','ICMS',1,62],['mva','MVA',1,62]] },
   { t:'Reforma Tributária', cor:'#d4efda', cols:[['cst','CST IBS/CBS',1,98],['cclasstrib','cClassTrib IBS/CBS',1,138],['aliq_ibs_uf','% IBS UF',1,74],['aliq_ibs_mun','% IBS Mun.',1,84],['aliq_cbs','% CBS',1,66],['pct_reducao','% Redução IBS/CBS',0,136],['cst_is','CST IS',0,64],['cclasstrib_is','cClassTrib IS',0,100],['aliq_is','% IS',0,56]] },
   { t:'Unidade de Venda', cor:'#cfe4ff', cols:[['ean','GTIN13 ou EAN Tributável',1,180],['peso','Peso (kg)',0,80]] },
@@ -2680,9 +2689,57 @@ document.addEventListener('keydown', e => {
   const mov = { ArrowDown:[1,0], ArrowUp:[-1,0], ArrowRight:[0,1], ArrowLeft:[0,-1], Tab:[0, e.shiftKey?-1:1], Enter:[0,0] }[e.key];
   if (e.key==='Enter' || e.key==='F2'){ e.preventDefault(); return viAbrirEditor(r, j); }
   if (mov){ e.preventDefault(); return viSelecionar(r+mov[0], j+mov[1]); }
+  if ((e.ctrlKey || e.metaKey) && (e.key==='c' || e.key==='C')){ e.preventDefault(); return viCopiarCelula(r, j); }
   if (e.key==='Delete' || e.key==='Backspace'){ e.preventDefault(); return viGravar([{ r, k:VI_COLS[j].k, bruto:'' }]); }
   if (e.key.length===1 && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); viAbrirEditor(r, j, VI_COLS[j].k==='origem'||VI_COLS[j].k==='zfm' ? undefined : e.key); }
 });
+/* ---------- Copiar: Ctrl+C na célula e menu do botão direito (nada aparece na grade) ---------- */
+async function viCopiarTexto(txt, msg){
+  try{ await navigator.clipboard.writeText(txt); }
+  catch(e){ const t = document.createElement('textarea'); t.value = txt; t.style.position='fixed'; t.style.opacity='0';
+    document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); }catch(x){} t.remove(); }
+  toast(msg);
+}
+const viValor = (r, j) => { const c = VI_COLS[j], i = VI_LISTA[r];
+  return (!c || !i || c.k==='_pend') ? '' : String(viTexto(i, c.k) ?? ''); };
+function viCopiarCelula(r, j){
+  const v = viValor(r, j);
+  viCopiarTexto(v, v ? `Copiado: ${v.length > 44 ? v.slice(0,44)+'…' : v}` : 'A célula está vazia.');
+}
+function viCopiarLinha(r){
+  const v = VI_COLS.map((c,j) => c.k==='_pend' ? null : viValor(r, j)).filter(x => x!==null).join('\t');
+  viCopiarTexto(v, 'Linha copiada — cola direto no Excel.');
+}
+function viCopiarColuna(j){
+  const c = VI_COLS[j];
+  const v = VI_LISTA.map((x,r) => viValor(r, j)).join('\n');
+  viCopiarTexto(v, `${VI_LISTA.length.toLocaleString('pt-BR')} valor(es) da coluna ${c.rot} copiados.`);
+}
+let viCtx = null;
+function viCtxFechar(){ if (viCtx){ viCtx.remove(); viCtx = null; } }
+document.addEventListener('click', viCtxFechar);
+document.addEventListener('scroll', viCtxFechar, true);
+window.addEventListener('resize', viCtxFechar);
+document.addEventListener('contextmenu', e => {
+  const td = e.target.closest && e.target.closest('#viBody td[data-r]');
+  if (!td || VI_EDIT) return;
+  e.preventDefault(); viCtxFechar();
+  const r = +td.dataset.r, j = +td.dataset.j;
+  viSelecionar(r, j, false);
+  const m = document.createElement('div');
+  m.className = 'vi-ctx';
+  m.innerHTML = `<button data-a="cel">Copiar</button><button data-a="lin">Copiar a linha</button>
+                 <div class="sep"></div><button data-a="col">Copiar a coluna ${esc(VI_COLS[j].rot)}</button>`;
+  document.body.appendChild(m);
+  m.style.left = Math.max(6, Math.min(e.clientX, innerWidth  - m.offsetWidth  - 8)) + 'px';
+  m.style.top  = Math.max(6, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
+  m.onclick = ev => { const a = ev.target.dataset && ev.target.dataset.a; if (!a) return;
+    ev.stopPropagation();
+    a==='cel' ? viCopiarCelula(r, j) : a==='lin' ? viCopiarLinha(r) : viCopiarColuna(j);
+    viCtxFechar(); };
+  viCtx = m;
+});
+
 /* colar do Excel: várias linhas e colunas a partir da célula selecionada */
 document.addEventListener('paste', e => {
   if (!gradeVisivel() || !VI_SEL || VI_EDIT) return;

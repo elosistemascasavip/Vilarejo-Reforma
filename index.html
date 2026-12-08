@@ -1000,8 +1000,10 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.37 · 07/12/2026 · Percentual em decimal não fica mais no banco: ao abrir a lista de itens, o que estiver gravado
                       em decimal (0,0005 · 0,112) é passado para % (0,05% · 11,20%) sozinho, fornecedor por fornecedor,
                       com a mesma regra da importação — sem botão e sem precisar reimportar
+   3.38 · 07/12/2026 · Escolher a página no menu (ou abrir a lista de itens) já entra com a tela inteira: o menu lateral
+                      recolhe sozinho e o ⤡ do topo (ou Esc) traz o menu de volta
    ============================================================ */
-const VERSAO = { num:'3.37', data:'07/12/2026' };
+const VERSAO = { num:'3.38', data:'07/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1278,11 +1280,11 @@ $('pgPrev').onclick = ()=>{ pagina--; render(); };
 $('pgNext').onclick = ()=>{ pagina++; render(); };
 /* ---------- Tela cheia: esconde o menu lateral e devolve a largura ao conteúdo ---------- */
 function telaCheia(on){
+  if (document.body.classList.contains('full') === !!on) return;
   document.body.classList.toggle('full', on);
   const b = $('btnFull');
-  b.innerHTML = on ? '&#10531;' : '&#10530;';
-  b.title = on ? 'Restaurar o menu lateral (Esc)' : 'Expandir: esconde o menu lateral';
-  try{ localStorage.setItem('elo_reforma_full', on ? '1' : '0'); }catch(e){}
+  b.innerHTML = on ? '&#9776;' : '&#10530;';   /* expandido: vira o ícone de menu, que é o que ele traz de volta */
+  b.title = on ? 'Mostrar o menu lateral (Esc)' : 'Expandir: esconde o menu lateral';
   window.dispatchEvent(new Event('resize'));   /* a lista recalcula quantas linhas cabem */
 }
 $('btnFull').onclick = () => telaCheia(!document.body.classList.contains('full'));
@@ -1291,8 +1293,6 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('.ov') || VI_EDIT || (e.target.closest && e.target.closest('input,select,textarea'))) return;
   telaCheia(false);
 });
-try{ if (localStorage.getItem('elo_reforma_full')==='1') telaCheia(true); }catch(e){}
-
 let rsz; window.addEventListener('resize', ()=>{ clearTimeout(rsz); rsz=setTimeout(()=>{
   if(!$('vw-painel').classList.contains('hide')){ PGATIVA==='1' ? render() : PGATIVA==='2' ? render2() : null; }
   },120); });
@@ -1310,6 +1310,7 @@ document.querySelectorAll('.nav-item[data-pg]').forEach(n => n.onclick = () => {
   PGATIVA = n.dataset.pg;
   document.querySelectorAll('.nav-item[data-pg]').forEach(x => x.classList.toggle('active', x===n));
   ['1','2','3','4'].forEach(n => $('pg'+n).classList.toggle('hide', PGATIVA!==n));
+  telaCheia(true);   /* escolheu a página no menu: o menu sai e a tela fica inteira (Esc ou ⤡ traz de volta) */
   PGATIVA==='1' ? render() : PGATIVA==='2' ? render2() : renderImp();
 });
 
@@ -2345,6 +2346,7 @@ async function abrirItensForn(f){
   $('viSub').textContent = `${fmtCNPJ(f.cnpj)} · clique na célula para editar; em vermelho, o que falta`;
   PGATIVA = '4'; ['1','2','3','4'].forEach(n => $('pg'+n).classList.toggle('hide', n!=='4'));
   document.querySelectorAll('.nav-item[data-pg]').forEach(x => x.classList.toggle('active', x.dataset.pg==='2'));
+  telaCheia(true);
   viCabecalho();
   $('viBody').innerHTML = `<tr><td colspan="${VI_COLS.length}"><div class="empty">Carregando itens…</div></td></tr>`;
   const itens = await todosItens(f.id); if (!itens) return;
@@ -2708,6 +2710,7 @@ async function abrirItensTodos(){
   $('viSub').textContent = 'todos os fornecedores numa lista só · clique na célula para editar; ▼ em Fornecedor filtra por fornecedor';
   PGATIVA = '4'; ['1','2','3','4'].forEach(n => $('pg'+n).classList.toggle('hide', n!=='4'));
   document.querySelectorAll('.nav-item[data-pg]').forEach(x => x.classList.toggle('active', x.dataset.pg==='2'));
+  telaCheia(true);
   viCabecalho();
   $('viBody').innerHTML = `<tr><td colspan="${VI_COLS.length}"><div class="empty">Carregando itens…</div></td></tr>`;
   const itens = await todosItens(null); if (!itens) return;

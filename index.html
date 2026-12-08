@@ -672,6 +672,7 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
         <span class="sp"></span>
         <span id="viSalvo" class="vi-salvo"></span>
         <button class="btn" id="viVoltar">◀ Voltar</button>
+        <button class="btn" id="viFixPct" title="Procura percentuais gravados em decimal (0,0005 · 0,112) e grava em % (0,05% · 11,20%)">Corrigir %</button>
         <button class="btn pri" id="viBaixar" title="Planilha Excel com os itens deste fornecedor; pendências em vermelho">Baixar itens</button>
       </div>
       <style id="viCss"></style>
@@ -992,12 +993,15 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.34 · 04/12/2026 · Percentuais exibidos com % na grade e na planilha baixada (0,05% · 11,20%)
    3.35 · 07/12/2026 · Percentual com padrão único em todo o sistema (0,05% · 0,05% · 11,20%): duas casas na grade, na
                       ficha do item, no formulário do fornecedor, na edição de célula e na planilha baixada; a conversão
-                      de decimal passa a ser decidida pela planilha inteira (0,0005 e 0,112 juntos viram 0,05% e 11,20%,
-                      inclusive quando uma das colunas é 0,1), e vale também para o que é digitado e colado do Excel
+                      de decimal passa a olhar as cinco colunas da Reforma juntas (0,0005 e 0,112 viram 0,05% e 11,20%
+                      mesmo quando a CBS é 0,1, e mesmo com IPI 6,5 · ICMS 12 · MVA 82,77 em % na mesma planilha),
+                      e vale também para o que é digitado e colado do Excel
    3.36 · 07/12/2026 · Botão de expandir no topo: esconde o menu lateral e dá toda a largura à tela (Esc volta); a
                       escolha fica guardada e as listas recalculam as linhas que cabem
+   3.37 · 07/12/2026 · Botão "Corrigir %" na lista de itens: acha o que já foi gravado em decimal (0,0005 · 0,112),
+                      mostra antes/depois e grava em % (0,05% · 11,20%) — para os itens importados antes da 3.35
    ============================================================ */
-const VERSAO = { num:'3.36', data:'07/12/2026' };
+const VERSAO = { num:'3.37', data:'07/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -2005,22 +2009,27 @@ const NAO_SE_APLICA = /^(n\s*\/?\s*a|n\.\s*a\.?|n\s*\/\s*d|nd|na|n[aã]o\s+(se\s
 const COLS_PCT = ['aliq_ibs_uf','aliq_ibs_mun','aliq_cbs','aliq_is','pct_reducao','aliq_ipi','aliq_icms','mva','pct_importacao'];
 const ROT_PCT = { aliq_ibs_uf:'% IBS UF', aliq_ibs_mun:'% IBS Mun.', aliq_cbs:'% CBS', aliq_is:'% IS', pct_reducao:'% Redução', aliq_ipi:'IPI', aliq_icms:'ICMS', mva:'MVA', pct_importacao:'% Importação' };
 const casasDec = n => { const t = String(n); if (/e-/i.test(t)) return +t.split(/e-/i)[1] + ((t.split(/e/i)[0].split('.')[1]||'').length); return (t.split('.')[1]||'').length; };
+/* colunas da Reforma: andam juntas, porque o fornecedor copia as cinco da mesma tabela.
+   As do ICMS antigo (IPI, ICMS, MVA, Importação) vêm quase sempre em % mesmo quando as da
+   Reforma vêm em decimal (IPI 6,5 · ICMS 12 · MVA 82,77 com IBS 0,0005), então decidem sozinhas. */
+const COLS_PCT_REF = ['aliq_ibs_uf','aliq_ibs_mun','aliq_cbs','pct_reducao','aliq_is'];
 function converterPercentuais(itens){
   const conv = {}, porCol = {};
   COLS_PCT.forEach(k => {
     const vals = itens.filter(i => typeof i[k]==='number' && !(i._pctSinal && i._pctSinal[k]) && i[k]!==0);
     if (vals.length) porCol[k] = vals;
   });
-  const ks = Object.keys(porCol);
-  if (!ks.length) return conv;
-  /* a planilha vem toda no mesmo formato: decide uma vez para o arquivo inteiro.
-     Está em decimal se NENHUM percentual passa de 1 e ao menos um tem 3+ casas (0,0005 · 0,112).
-     Assim 0,0005 e 0,112 são convertidos juntos (0,05% e 11,20%), uma planilha que já venha em %
-     (…11,20) não é tocada, e as alíquotas de teste 0,9 · 0,05 · 0,1 continuam como estão. */
-  const soFracao = ks.every(k => porCol[k].every(i => i[k] > 0 && i[k] <= 1));
-  const temCasas = ks.some(k => porCol[k].some(i => casasDec(i[k]) >= 3));
-  if (!(soFracao && temCasas)) return conv;
-  ks.forEach(k => { porCol[k].forEach(i => { i[k] = Math.round(i[k]*100*1e6)/1e6; }); conv[k] = porCol[k].length; });
+  const converte = k => { porCol[k].forEach(i => { i[k] = Math.round(i[k]*100*1e6)/1e6; }); conv[k] = porCol[k].length; };
+  const emDecimal = ks => ks.length && ks.every(k => porCol[k].every(i => i[k] > 0 && i[k] <= 1))
+                               && ks.some(k => porCol[k].some(i => casasDec(i[k]) >= 3));
+  /* Reforma: decide pelo conjunto das cinco colunas, de uma vez.
+     Está em decimal se NENHUMA passa de 1 e ao menos uma tem 3+ casas (0,0005 · 0,112) →
+     0,0005 e 0,112 viram 0,05% e 11,20% juntos, inclusive quando a CBS é 0,1 (vira 10%).
+     Uma planilha que já venha em % (…11,20) não é tocada, nem as alíquotas de teste 0,9 · 0,05 · 0,1. */
+  const ref = COLS_PCT_REF.filter(k => porCol[k]);
+  if (emDecimal(ref)) ref.forEach(converte);
+  /* IPI, ICMS, MVA e Importação: cada coluna por si */
+  COLS_PCT.filter(k => porCol[k] && !COLS_PCT_REF.includes(k)).forEach(k => { if (emDecimal([k])) converte(k); });
   return conv;
 }
 /* percentual digitado ou colado: 0,112 vira 11,20% (mesma regra da planilha) */
@@ -2673,12 +2682,15 @@ document.addEventListener('paste', e => {
   }));
   /* percentuais colados: decide pelo bloco inteiro, como na planilha (0,0005 · 0,112 → 0,05% · 11,20%) */
   let convPct = 0;
-  const pcts = mud.filter(m => COLS_PCT.includes(m.k) && !String(m.bruto).includes('%'))
-                  .map(m => ({ m, n:lerNum(m.bruto) })).filter(x => x.n !== null && x.n !== 0);
-  if (pcts.length && pcts.every(x => x.n > 0 && x.n <= 1) && pcts.some(x => casasDec(x.n) >= 3)){
-    pcts.forEach(x => { x.m.bruto = numBR(Math.round(x.n*100*1e6)/1e6) + '%'; });
-    convPct = pcts.length;
-  }
+  const grupos = [COLS_PCT_REF, COLS_PCT.filter(k => !COLS_PCT_REF.includes(k))];
+  grupos.forEach(g => {
+    const pcts = mud.filter(m => g.includes(m.k) && !String(m.bruto).includes('%'))
+                    .map(m => ({ m, n:lerNum(m.bruto) })).filter(x => x.n !== null && x.n !== 0);
+    if (pcts.length && pcts.every(x => x.n > 0 && x.n <= 1) && pcts.some(x => casasDec(x.n) >= 3)){
+      pcts.forEach(x => { x.m.bruto = numBR(Math.round(x.n*100*1e6)/1e6) + '%'; });
+      convPct += pcts.length;
+    }
+  });
   while (VI_SEL.r + linhas.length > VI_REND && VI_REND < VI_LISTA.length) viMais();
   viGravar(mud);
   toast(`${mud.length.toLocaleString('pt-BR')} célula(s) coladas.` +
@@ -2709,6 +2721,49 @@ $('bt2Todos').onclick = abrirItensTodos;
 const voltarItens = () => { viFecharEditor(true); document.querySelector('.nav-item[data-pg="2"]').click(); };
 $('viVoltar').onclick = voltarItens;
 $('viCrumbVolta').onclick = e => { e.preventDefault(); voltarItens(); };
+/* conserta percentuais que ja foram gravados em decimal (importacao antiga ou digitacao do fornecedor) */
+$('viFixPct').onclick = () => {
+  const alvo = VI_ITENS || [];
+  if (!alvo.length) return toast('Nenhum item na tela.');
+  const copia = alvo.map(i => { const o = {}; COLS_PCT.forEach(k => { if (typeof i[k]==='number') o[k] = i[k]; }); return o; });
+  const cols = Object.keys(converterPercentuais(copia));
+  const mud = [];
+  alvo.forEach((i, n) => {
+    const upd = {};
+    cols.forEach(k => { if (typeof copia[n][k]==='number' && copia[n][k] !== i[k]) upd[k] = copia[n][k]; });
+    if (Object.keys(upd).length) mud.push({ i, upd });
+  });
+  if (!mud.length) return toast('Nenhum percentual em decimal: os itens da tela já estão em %.');
+  const ex = mud[0], exK = Object.keys(ex.upd);
+  modal('Corrigir percentuais em decimal', `
+    <p style="margin:0 0 10px"><b>${mud.length.toLocaleString('pt-BR')} item(ns)</b> estão com percentual gravado em decimal
+    nas colunas <b>${cols.map(k => ROT_PCT[k]).join(', ')}</b>. Multiplicando por 100 eles passam a ficar em %, que é o padrão do sistema.</p>
+    <table style="border-collapse:collapse;font-size:13px">
+      <tr><th style="text-align:left;padding:3px 14px 3px 0">Coluna</th><th style="text-align:right;padding:3px 14px 3px 0">Está</th><th style="text-align:right;padding:3px 0">Fica</th></tr>
+      ${exK.map(k => `<tr><td style="padding:3px 14px 3px 0">${ROT_PCT[k]}</td>
+        <td class="mono" style="text-align:right;padding:3px 14px 3px 0;color:#d93025">${pctPC(ex.i[k])}</td>
+        <td class="mono" style="text-align:right;padding:3px 0;color:var(--green-ink);font-weight:700">${pctPC(ex.upd[k])}</td></tr>`).join('')}
+    </table>
+    <p style="margin:10px 0 0;color:var(--muted);font-size:12.5px">Exemplo do item ${esc(ex.i.cod_fabrica || ex.i.cod_interno || ex.i.codigo || '')}. A correção vale para os itens que estão nesta tela.</p>`,
+    [['Cancelar','', o=>o.remove()],
+     ['Corrigir','pri', async o => {
+       o.remove();
+       $('viSalvo').textContent = 'Corrigindo…'; $('viSalvo').className = 'vi-salvo s';
+       let erro = null;
+       for (let n = 0; n < mud.length; n += 8){
+         const res = await Promise.all(mud.slice(n, n+8).map(({ i, upd }) =>
+           sb.from('itens_fase2').update({ ...upd, atualizado_em:new Date().toISOString() }).eq('id', i.id)));
+         erro = erro || res.find(x => x.error)?.error;
+         if (erro) break;
+       }
+       if (erro){ $('viSalvo').textContent = 'Erro ao salvar'; $('viSalvo').className = 'vi-salvo e'; return toast('Não foi possível corrigir: '+erro.message); }
+       mud.forEach(({ i, upd }) => { Object.assign(i, upd); i._f = faltasItem(i); });
+       $('viSalvo').textContent = '✓ Salvo'; $('viSalvo').className = 'vi-salvo ok';
+       renderVI(); resumoVI();
+       toast(`${mud.length.toLocaleString('pt-BR')} item(ns) corrigidos: percentuais gravados em %.`);
+     }]]);
+};
+
 $('viBaixar').onclick = () => {
   if (VI_TODOS) return exportarXlsx(VI_ITENS, true, `${NOME_PLANILHA}_todos`);
   if (!VI_FORN) return;

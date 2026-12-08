@@ -1031,8 +1031,11 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
    3.42 · 07/12/2026 · Menu lateral em gaveta, como no GitHub: o ☰ do canto esquerdo abre por cima do conteúdo, com
                       fundo escurecido e X para fechar (Esc ou clique fora também fecham); escolher a página fecha a
                       gaveta — a tela de trabalho fica sempre inteira
+   3.43 · 08/12/2026 · NCM em branco ou fora dos 8 dígitos (ex.: 8481.90.1001 — NCM + EX da TIPI) deixa de travar o
+                      envio da fase 2 e passa a contar como pendência: a planilha sobe do jeito que vem e o que
+                      faltar é completado depois pelo mesmo link. Travam o envio só cód. fábrica e descrição
    ============================================================ */
-const VERSAO = { num:'3.42', data:'07/12/2026' };
+const VERSAO = { num:'3.43', data:'08/12/2026' };
 
 /* Dados da tela "Sobre o sistema" — manter atualizado */
 const SOBRE = {
@@ -1964,9 +1967,11 @@ const REGRAS_ITEM = [
   ['cclasstrib_is','cClassTrib IS inválido', i => !vazio(i.cclasstrib_is) && !/^\d{6}$/.test(i.cclasstrib_is)]
 ];
 function faltasItem(i){ return REGRAS_ITEM.filter(r => r[2](i)).map(r => r[1]); }
-/* O que TRAVA o envio da fase 2: cód. fábrica, descrição, NCM e valor preenchido com formato errado.
-   Os demais obrigatórios em branco são PENDÊNCIA: o fornecedor pode enviar e completar depois pelo mesmo link. */
-const TRAVA_ENVIO = new Set(['cód. fábrica','descrição','NCM','cClassTrib ≠ CST','FCI inválida','EAN14 inválido','% redução','CST IS inválido','cClassTrib IS inválido']);
+/* O que TRAVA o envio da fase 2: só cód. fábrica e descrição (sem eles o item não existe) e valor
+   preenchido com formato errado que o banco não aceita.
+   Todo o resto em branco ou fora do formato — NCM incluído — é PENDÊNCIA: sobe do jeito que vem na
+   planilha, fica destacado e filtrável, e o fornecedor ou a Vilarejo completa depois pelo mesmo link. */
+const TRAVA_ENVIO = new Set(['cód. fábrica','descrição','cClassTrib ≠ CST','FCI inválida','EAN14 inválido','% redução','CST IS inválido','cClassTrib IS inválido']);
 function travasItem(i){ return faltasItem(i).filter(n => TRAVA_ENVIO.has(n)); }
 /* chaves dos campos com problema (para destacar na tela) */
 function chavesFaltando(i){ return new Set(REGRAS_ITEM.filter(r => r[2](i)).map(r => r[0])); }
@@ -3308,7 +3313,7 @@ $('f2Enviar').onclick = async () => {
   const trav = ITENS.filter(i => travasItem(i).length);
   if (trav.length){
     $('f2fSit').value = 'falta'; renderF2();
-    return toast(`${trav.length} item(ns) sem cód. fábrica, descrição ou NCM válido (ou com valor em formato errado). Corrija para enviar.`);
+    return toast(`${trav.length} item(ns) sem cód. fábrica ou descrição (ou com valor em formato errado). Corrija para enviar.`);
   }
   const pend = ITENS.filter(i => faltasItem(i).length);
   if (pend.length){

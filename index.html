@@ -672,7 +672,6 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
         <span class="sp"></span>
         <span id="viSalvo" class="vi-salvo"></span>
         <button class="btn" id="viVoltar">◀ Voltar</button>
-        <button class="btn" id="viFixPct" title="Procura percentuais gravados em decimal (0,0005 · 0,112) e grava em % (0,05% · 11,20%)">Corrigir %</button>
         <button class="btn pri" id="viBaixar" title="Planilha Excel com os itens deste fornecedor; pendências em vermelho">Baixar itens</button>
       </div>
       <style id="viCss"></style>
@@ -998,8 +997,9 @@ code.cf{background:var(--side);border:1px solid var(--line);border-radius:6px;pa
                       e vale também para o que é digitado e colado do Excel
    3.36 · 07/12/2026 · Botão de expandir no topo: esconde o menu lateral e dá toda a largura à tela (Esc volta); a
                       escolha fica guardada e as listas recalculam as linhas que cabem
-   3.37 · 07/12/2026 · Botão "Corrigir %" na lista de itens: acha o que já foi gravado em decimal (0,0005 · 0,112),
-                      mostra antes/depois e grava em % (0,05% · 11,20%) — para os itens importados antes da 3.35
+   3.37 · 07/12/2026 · Percentual em decimal não fica mais no banco: ao abrir a lista de itens, o que estiver gravado
+                      em decimal (0,0005 · 0,112) é passado para % (0,05% · 11,20%) sozinho, fornecedor por fornecedor,
+                      com a mesma regra da importação — sem botão e sem precisar reimportar
    ============================================================ */
 const VERSAO = { num:'3.37', data:'07/12/2026' };
 
@@ -2350,7 +2350,7 @@ async function abrirItensForn(f){
   const itens = await todosItens(f.id); if (!itens) return;
   VI_ITENS = itens.map(i => ({ ...i, _f: faltasItem(i) }))
     .sort((a,b) => (b._f.length>0)-(a._f.length>0) || String(a.descricao||'').localeCompare(String(b.descricao||'')));
-  resumoVI(); renderVI();
+  resumoVI(); renderVI(); autoCorrigirPct();
 }
 function resumoVI(){
   const tot = VI_ITENS.length, falta = VI_ITENS.filter(i => i._f.length).length, ok = tot - falta, pct = tot ? Math.round(ok*100/tot) : 0;
@@ -2715,54 +2715,44 @@ async function abrirItensTodos(){
   VI_ITENS = itens.map(i => { const f = nome[i.fornecedor_id];
       return { ...i, _forn: f ? `${f.razao_social} · ${fmtCNPJ(f.cnpj)}` : '(fornecedor excluído)', _cnpj: f?.cnpj, _razao: f?.razao_social, _f: faltasItem(i) }; })
     .sort((a,b) => String(a._forn).localeCompare(String(b._forn)) || (b._f.length>0)-(a._f.length>0) || String(a.descricao||'').localeCompare(String(b.descricao||'')));
-  resumoVI(); renderVI();
+  resumoVI(); renderVI(); autoCorrigirPct();
 }
 $('bt2Todos').onclick = abrirItensTodos;
 const voltarItens = () => { viFecharEditor(true); document.querySelector('.nav-item[data-pg="2"]').click(); };
 $('viVoltar').onclick = voltarItens;
 $('viCrumbVolta').onclick = e => { e.preventDefault(); voltarItens(); };
-/* conserta percentuais que ja foram gravados em decimal (importacao antiga ou digitacao do fornecedor) */
-$('viFixPct').onclick = () => {
-  const alvo = VI_ITENS || [];
-  if (!alvo.length) return toast('Nenhum item na tela.');
-  const copia = alvo.map(i => { const o = {}; COLS_PCT.forEach(k => { if (typeof i[k]==='number') o[k] = i[k]; }); return o; });
-  const cols = Object.keys(converterPercentuais(copia));
+/* Percentual em decimal nunca fica no banco: ao abrir a lista, o que estiver em decimal (0,0005 · 0,112)
+   é gravado em % (0,05% · 11,20%) sozinho, por fornecedor, com a mesma regra da importação. */
+async function autoCorrigirPct(){
+  const grupos = {};
+  VI_ITENS.forEach(i => { if (i.id) (grupos[i.fornecedor_id] = grupos[i.fornecedor_id] || []).push(i); });
   const mud = [];
-  alvo.forEach((i, n) => {
-    const upd = {};
-    cols.forEach(k => { if (typeof copia[n][k]==='number' && copia[n][k] !== i[k]) upd[k] = copia[n][k]; });
-    if (Object.keys(upd).length) mud.push({ i, upd });
+  Object.values(grupos).forEach(lista => {
+    const copia = lista.map(i => { const o = {}; COLS_PCT.forEach(k => { if (typeof i[k]==='number') o[k] = i[k]; }); return o; });
+    const cols = Object.keys(converterPercentuais(copia));
+    if (!cols.length) return;
+    lista.forEach((i, n) => {
+      const upd = {};
+      cols.forEach(k => { if (typeof copia[n][k]==='number' && copia[n][k] !== i[k]) upd[k] = copia[n][k]; });
+      if (Object.keys(upd).length) mud.push({ i, upd });
+    });
   });
-  if (!mud.length) return toast('Nenhum percentual em decimal: os itens da tela já estão em %.');
-  const ex = mud[0], exK = Object.keys(ex.upd);
-  modal('Corrigir percentuais em decimal', `
-    <p style="margin:0 0 10px"><b>${mud.length.toLocaleString('pt-BR')} item(ns)</b> estão com percentual gravado em decimal
-    nas colunas <b>${cols.map(k => ROT_PCT[k]).join(', ')}</b>. Multiplicando por 100 eles passam a ficar em %, que é o padrão do sistema.</p>
-    <table style="border-collapse:collapse;font-size:13px">
-      <tr><th style="text-align:left;padding:3px 14px 3px 0">Coluna</th><th style="text-align:right;padding:3px 14px 3px 0">Está</th><th style="text-align:right;padding:3px 0">Fica</th></tr>
-      ${exK.map(k => `<tr><td style="padding:3px 14px 3px 0">${ROT_PCT[k]}</td>
-        <td class="mono" style="text-align:right;padding:3px 14px 3px 0;color:#d93025">${pctPC(ex.i[k])}</td>
-        <td class="mono" style="text-align:right;padding:3px 0;color:var(--green-ink);font-weight:700">${pctPC(ex.upd[k])}</td></tr>`).join('')}
-    </table>
-    <p style="margin:10px 0 0;color:var(--muted);font-size:12.5px">Exemplo do item ${esc(ex.i.cod_fabrica || ex.i.cod_interno || ex.i.codigo || '')}. A correção vale para os itens que estão nesta tela.</p>`,
-    [['Cancelar','', o=>o.remove()],
-     ['Corrigir','pri', async o => {
-       o.remove();
-       $('viSalvo').textContent = 'Corrigindo…'; $('viSalvo').className = 'vi-salvo s';
-       let erro = null;
-       for (let n = 0; n < mud.length; n += 8){
-         const res = await Promise.all(mud.slice(n, n+8).map(({ i, upd }) =>
-           sb.from('itens_fase2').update({ ...upd, atualizado_em:new Date().toISOString() }).eq('id', i.id)));
-         erro = erro || res.find(x => x.error)?.error;
-         if (erro) break;
-       }
-       if (erro){ $('viSalvo').textContent = 'Erro ao salvar'; $('viSalvo').className = 'vi-salvo e'; return toast('Não foi possível corrigir: '+erro.message); }
-       mud.forEach(({ i, upd }) => { Object.assign(i, upd); i._f = faltasItem(i); });
-       $('viSalvo').textContent = '✓ Salvo'; $('viSalvo').className = 'vi-salvo ok';
-       renderVI(); resumoVI();
-       toast(`${mud.length.toLocaleString('pt-BR')} item(ns) corrigidos: percentuais gravados em %.`);
-     }]]);
-};
+  if (!mud.length) return;
+  mud.forEach(({ i, upd }) => { Object.assign(i, upd); i._f = faltasItem(i); });   /* a tela já mostra certo */
+  resumoVI(); renderVI();
+  $('viSalvo').textContent = 'Corrigindo percentuais…'; $('viSalvo').className = 'vi-salvo s';
+  let erro = null;
+  for (let n = 0; n < mud.length; n += 8){
+    const res = await Promise.all(mud.slice(n, n+8).map(({ i, upd }) =>
+      sb.from('itens_fase2').update({ ...upd, atualizado_em:new Date().toISOString() }).eq('id', i.id)));
+    erro = erro || res.find(x => x.error)?.error;
+    if (erro) break;
+  }
+  if (erro){ $('viSalvo').textContent = 'Erro ao salvar'; $('viSalvo').className = 'vi-salvo e';
+    return toast('Percentuais corrigidos na tela, mas não foi possível gravar: '+erro.message); }
+  $('viSalvo').textContent = '✓ Salvo'; $('viSalvo').className = 'vi-salvo ok';
+  toast(`${mud.length.toLocaleString('pt-BR')} item(ns) estavam com percentual em decimal e foram gravados em % (0,05% · 11,20%).`);
+}
 
 $('viBaixar').onclick = () => {
   if (VI_TODOS) return exportarXlsx(VI_ITENS, true, `${NOME_PLANILHA}_todos`);
